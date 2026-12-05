@@ -9,6 +9,7 @@ import { utilityName } from '../src/names.mjs';
 import { CAR_LISTS, CAR_SALES_PERIOD, MILES_A_YEAR, carCosts } from '../src/cars.mjs';
 import { ENERGY_BURDEN, GRID_COSTS, GRID_COSTS_STUDY, PJM_ZONE_COSTS } from '../src/gridCosts.mjs';
 import { CO2_2026_FUELS, CO2_2026_REGIONS, CO2_ROWS, CO2_STUDY } from '../src/co2Emissions.mjs';
+import { USEFUL_KEYS, USEFUL_PATH, USEFUL_ROWS, USEFUL_STUDY } from '../src/usefulEnergy.mjs';
 
 const root = resolve(import.meta.dirname, '..');
 // The dataset pipeline lives outside this repository; point ENERGY_DATASET_DIR at its folder (a local .env works).
@@ -891,15 +892,25 @@ const gridCosts = (() => {
   const lines = ['year,fossil_co2_billion_tonnes,change_on_year_before_pct,projected', ...CO2_ROWS.map(([y, v, c]) => [y, v, c, y === CO2_STUDY.projectionYear].join(','))];
   await writeFile(join(out, `downloads/${slug}.csv.gz`), gzipSync(lines.join('\n') + '\n'));
 }
+{
+  // World useful energy by source since 1880 with the Way et al. (2022) fast-transition scenario: a fixed series, not
+  // part of the energy export.
+  const slug = 'world-energy-by-source';
+  const title = 'World energy use by source since 1880';
+  INSIGHTS.unshift({ slug, title, summary: `Useful energy from coal, oil, gas, nuclear, renewables, wind and solar every year since ${USEFUL_ROWS[0][0]}, and a fast-transition scenario to ${USEFUL_ROWS.at(-1)[0]}, with solar and wind compared with its path.` });
+  await page(`insights/${slug}`, `${BASE}/insights/${slug}`, { kind: 'insight', slug, title, useful: { study: USEFUL_STUDY, keys: USEFUL_KEYS, rows: USEFUL_ROWS, path: USEFUL_PATH } });
+  const lines = [['year', 'kind', ...USEFUL_KEYS.map((k) => `${k}_twh`)].join(','), ...USEFUL_ROWS.map(([y, ...v]) => [y, y > USEFUL_STUDY.lastActual ? 'scenario' : 'actual', ...v].join(','))];
+  await writeFile(join(out, `downloads/${slug}.csv.gz`), gzipSync(lines.join('\n') + '\n'));
+}
 if (INSIGHTS.length) await page('insights', `${BASE}/insights`, { kind: 'insights', insights: INSIGHTS });
 await page('about', `${BASE}/about`, { kind: 'about', counts: { series: manifest.series, rows: manifest.rows, states: states.length } });
 // The newest insight, announced in a banner under the navigation on every other page until the date given. Decided
 // here at build time, so the prerendered page and the browser agree. The banner has its own text, about 50
 // characters with the number first, so it fits a phone in one or two lines; the page keeps the full title.
 const ANNOUNCE = {
-  slug: 'fossil-co2-2026',
-  until: '2026-12-10',
-  text: 'Global fossil CO2 emissions projected to fall 0.4% in 2026',
+  slug: 'world-energy-by-source',
+  until: '2026-12-20',
+  text: '3.5% of the world\'s useful energy now comes from solar',
 };
 const announced = INSIGHTS.find((i) => i.slug === ANNOUNCE.slug);
 if (announced && ANNOUNCE.text && new Date().toISOString().slice(0, 10) <= ANNOUNCE.until) common.announce = { key: `insights/${announced.slug}`, href: announced.href ?? `${BASE}/insights/${announced.slug}`, title: ANNOUNCE.text };

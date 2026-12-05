@@ -125,6 +125,13 @@ function seo(page, path) {
     description = `The share of rural households spending over 6% of income on energy rose ${Math.round(g.ruralGap)}% more than urban ones. Of the cost of transmission projects PJM, ERCOT, MISO and CAISO approved for new demand in ${g.year}: data centers drove ${pc(a.dataCenters.causedShare)} and are charged ${pc(a.dataCenters.billedShare)}; homes drove ${pc(a.homes.causedShare)} and are charged ${pc(a.homes.billedShare)}. By grid and PJM utility, from a Nature Energy study's source data.`;
     crumbs.push({ name: 'Insights', url: `${SITE}/energy-prices/insights` }, { name: 'Data center grid costs', url: canonical });
     ld = [dataset(`Cost of new US grid projects by whose demand drove it and who is charged, ${g.year}`, description, { temporalCoverage: String(g.year), isBasedOn: [g.study.url, g.study.data], distribution: [{ '@type': 'DataDownload', encodingFormat: 'text/csv', contentUrl: `${absolute(dataPath)}/downloads/data-center-grid-costs.csv.gz` }] })];
+  } else if (page.kind === 'insight' && page.slug === 'world-energy-by-source') {
+    const u = page.useful, p = u.study, total = (r) => r.slice(1).reduce((a, v) => a + v, 0), solar = u.keys.indexOf('solar') + 1;
+    const row = (y) => u.rows.find((r) => r[0] === y), last = row(p.lastActual), r2050 = row(2050), pathNow = u.path.at(-1);
+    title = `${page.title}, with a Scenario to ${u.rows.at(-1)[0]}`;
+    description = `Solar supplied ${(last[solar] / total(last) * 100).toFixed(1)}% of world useful energy in ${p.lastActual}; in the Way et al. (2022) fast-transition scenario it supplies ${Math.round(r2050[solar] / total(r2050) * 100)}% by 2050. ${p.lastActual} solar output was ${Math.round(pathNow[1] / pathNow[2] * 100)}% of the scenario path, wind ${Math.round(pathNow[3] / pathNow[4] * 100)}%. Coal, oil, gas, nuclear, renewables, wind and solar every year since ${u.rows[0][0]}.`;
+    crumbs.push({ name: 'Insights', url: `${SITE}/energy-prices/insights` }, { name: 'World energy by source', url: canonical });
+    ld = [dataset(`World useful energy by source, ${u.rows[0][0]} to ${u.rows.at(-1)[0]}`, description, { temporalCoverage: `${u.rows[0][0]}/${u.rows.at(-1)[0]}`, isBasedOn: [p.owid, p.url], distribution: [{ '@type': 'DataDownload', encodingFormat: 'text/csv', contentUrl: `${absolute(dataPath)}/downloads/world-energy-by-source.csv.gz` }] })];
   } else if (page.kind === 'insight' && page.slug === 'fossil-co2-2026') {
     const c = page.co2, rows = c.rows, now = rows.at(-1), prev = rows.at(-2), by = Object.fromEntries(rows.map(([y, , v]) => [y, v]));
     const fuel = (name) => c.fuels.find((f) => f.name === name).change;

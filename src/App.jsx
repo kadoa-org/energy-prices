@@ -7,6 +7,7 @@ import CommandPalette from './CommandPalette';
 import StateExplorer from './StateExplorer';
 import OilShocks from './OilShocks';
 import Co2Changes, { Co2Ranges } from './Co2Changes';
+import EnergyStream, { PathCompare, SOURCES, toRecords } from './WorldEnergy';
 import FuelWork from './FuelWork';
 import PriceSpread from './PriceSpread';
 import GapDots from './GapDots';
@@ -1292,7 +1293,63 @@ function FossilCo2Insight({ page }) {
   </>;
 }
 
-const INSIGHT_VIEWS = { 'fossil-co2-2026': FossilCo2Insight, 'data-center-grid-costs': DataCenterGridInsight, 'car-fuel-costs': CarFuelInsight, 'pjm-power-prices': PjmPricesInsight, 'investor-owned-utilities': UtilityOwnershipInsight, 'gold-top-export': GoldExportsInsight, 'fuel-minutes-of-work': FuelWorkInsight };
+function WorldEnergyInsight({ page }) {
+  const u = page.useful, p = u.study, records = toRecords(u.rows, u.keys);
+  const total = (r) => u.keys.reduce((s, k) => s + r[k], 0);
+  const share = (r, k) => (r[k] / total(r)) * 100;
+  const year = (y) => records.find((r) => r.year === y);
+  const last = year(p.lastActual), decade = year(p.lastActual - 10), r2050 = year(2050);
+  const future = records.filter((r) => r.year > p.lastActual);
+  const solarFirst = future.find((r) => u.keys.every((k) => r.solar >= r[k])).year;
+  const pathNow = u.path.at(-1), ofPath = (a, b) => `${Math.round((a / b) * 100)}%`;
+  const table = [...records].reverse().filter((r) => r.year % 5 === 0 || r.year >= 2015 && r.year <= p.lastActual);
+  const columns = [
+    { key: 'year', header: 'Year', render: (r) => (r.year > p.lastActual ? `${r.year} (scenario)` : r.year) },
+    ...SOURCES.map((s) => ({ key: s.key, header: s.name, align: 'right', render: (r) => number(r[s.key]) })),
+    { key: 'total', header: 'Total', align: 'right', render: (r) => number(total(r)) },
+  ];
+  return <>
+    <div className="title-block"><h1 className="dk-h1">{page.title}</h1><p className="lede">Solar supplied {share(last, 'solar').toFixed(1)}% of the world&apos;s useful energy in {p.lastActual}, up from {share(decade, 'solar').toFixed(1)}% in {decade.year}. In a fast-transition scenario from Oxford researchers it becomes the largest source by {solarFirst} and supplies {Math.round(share(r2050, 'solar'))}% by 2050. Solar output in {p.lastActual} was {ofPath(pathNow[1], pathNow[2])} of that path, wind {ofPath(pathNow[3], pathNow[4])}.</p></div>
+    <ChartCard
+      id="world-energy-title"
+      title={`Useful energy by source, ${records[0].year} to ${records.at(-1).year} (scenario from ${p.lastActual + 1})`}
+      description="Sources are ranked smallest to largest from the left. The width of the stream is the total."
+      tabs={[
+        { label: 'Chart', content: <EnergyStream rows={u.rows} keys={u.keys} study={p} /> },
+        { label: 'Tabular data', short: 'Tabular', content: <ShowMore total={table.length} initial={15} step={60} noun="years">{(n) => <DataTable rows={table.slice(0, n)} columns={columns} rowKey={(r) => r.year} />}</ShowMore> },
+        { label: 'Download', content: <><p className="download-intro">World useful energy by source every year from {records[0].year} to {records.at(-1).year}, in TWh, as a gzipped CSV. Years after {p.lastActual} are the scenario.</p><Download file="world-energy-by-source.csv.gz" common={page.common} /></> },
+      ]}
+    />
+    <ChartCard
+      id="world-energy-path-title"
+      title={`Solar and wind output compared with the fast-transition path, ${u.path[0][0]} to ${p.lastActual}`}
+      description="Useful energy in TWh a year."
+      tabs={[
+        { label: 'Chart', content: <PathCompare path={u.path} /> },
+        { label: 'Tabular data', short: 'Tabular', content: <DataTable rows={[...u.path].reverse()} columns={[
+          { key: 'year', header: 'Year', render: (r) => r[0] },
+          { key: 'solar', header: 'Solar', align: 'right', render: (r) => number(r[1]) },
+          { key: 'solarPath', header: 'Solar path', align: 'right', render: (r) => number(r[2]) },
+          { key: 'wind', header: 'Wind', align: 'right', render: (r) => number(r[3]) },
+          { key: 'windPath', header: 'Wind path', align: 'right', render: (r) => number(r[4]) },
+        ]} rowKey={(r) => r[0]} /> },
+      ]}
+    />
+    <section className="insight-notes">
+      <SectionHeading>About the data</SectionHeading>
+      <ul>
+        <li>Useful energy is what is left after waste heat: electricity counts 90% of generation, coal and gas burnt directly about half, oil under a third and traditional biomass a quarter.</li>
+        <li>The scenario is the Fast Transition of Way, Ives, Mealy and Farmer (2022), in which solar, wind, batteries and green hydrogen keep their past growth rates until they dominate; it is a scenario, not a forecast.</li>
+        <li>The scenario starts from 2021, so the chart joins it in a straight line from the {p.lastActual} figures by {p.blendEnd} and holds traditional biomass and liquid biofuels, which it leaves out, at their {p.lastActual} level.</li>
+        <li>Green hydrogen stands for fuels made with electricity, such as hydrogen from electrolysis, which the scenario uses for industry, long-distance transport and backup power.</li>
+        <li>Figures before 1965 come from decade estimates, joined in straight lines between them.</li>
+        <li>Sources: <a href={p.owid} target="_blank" rel="noreferrer">Our World in Data</a> (Vaclav Smil, Energy Institute and Ember data) and <a href={p.url} target="_blank" rel="noreferrer">Way et al., Joule, 2022</a>.</li>
+      </ul>
+    </section>
+  </>;
+}
+
+const INSIGHT_VIEWS = { 'world-energy-by-source': WorldEnergyInsight, 'fossil-co2-2026': FossilCo2Insight, 'data-center-grid-costs': DataCenterGridInsight, 'car-fuel-costs': CarFuelInsight, 'pjm-power-prices': PjmPricesInsight, 'investor-owned-utilities': UtilityOwnershipInsight, 'gold-top-export': GoldExportsInsight, 'fuel-minutes-of-work': FuelWorkInsight };
 function Insight({ page }) {
   const View = INSIGHT_VIEWS[page.slug];
   return <View page={page} />;

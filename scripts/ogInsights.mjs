@@ -24,6 +24,21 @@ if (grid) {
     figures: grid.grid.burden.byArea.filter((r) => r.group !== 'Suburban').map((r) => ({ value: `+${r.increase.toFixed(1)}`, label: `in every 100 ${r.group.toLowerCase()} households`, colour: r.group === 'Rural' ? ORANGE : BLUE })),
   });
 }
+const world = load('world-energy-by-source');
+if (world) {
+  // Solar's share now and in 2050 in the scenario, and how close it is to the scenario path.
+  const u = world.useful, p = u.study, solar = u.keys.indexOf('solar') + 1, total = (r) => r.slice(1).reduce((a, v) => a + v, 0);
+  const row = (y) => u.rows.find((r) => r[0] === y), last = row(p.lastActual), r2050 = row(2050), now = u.path.at(-1);
+  images.push({
+    out: join(data, 'og-world-energy-by-source.png'), title: world.title, source: 'Our World in Data, Way et al. (2022)',
+    key: 'Solar\'s share of world useful energy, and its output against the fast-transition path.',
+    figures: [
+      { value: `${(last[solar] / total(last) * 100).toFixed(1)}%`, label: `of useful energy from solar, ${p.lastActual}`, colour: ORANGE },
+      { value: `${Math.round(r2050[solar] / total(r2050) * 100)}%`, label: 'in 2050 in the scenario', colour: ORANGE },
+      { value: `${Math.round(now[1] / now[2] * 100)}%`, label: `of the scenario path, ${p.lastActual}`, colour: BLUE },
+    ],
+  });
+}
 const co2 = load('fossil-co2-2026');
 if (co2) {
   // The projected fall against the two biggest recent ones.
