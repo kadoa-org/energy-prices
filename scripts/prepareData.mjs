@@ -896,7 +896,7 @@ const gridCosts = (() => {
   // World useful energy by source since 1880 with the Way et al. (2022) fast-transition scenario: a fixed series, not
   // part of the energy export.
   const slug = 'world-energy-by-source';
-  const title = 'World energy use by source since 1880';
+  const title = 'World energy mix since 1880, and a 2060 scenario';
   INSIGHTS.unshift({ slug, title, summary: `Useful energy from coal, oil, gas, nuclear, renewables, wind and solar every year since ${USEFUL_ROWS[0][0]}, and a fast-transition scenario to ${USEFUL_ROWS.at(-1)[0]}, with solar and wind compared with its path.` });
   await page(`insights/${slug}`, `${BASE}/insights/${slug}`, { kind: 'insight', slug, title, useful: { study: USEFUL_STUDY, keys: USEFUL_KEYS, rows: USEFUL_ROWS, path: USEFUL_PATH } });
   const lines = [['year', 'kind', ...USEFUL_KEYS.map((k) => `${k}_twh`)].join(','), ...USEFUL_ROWS.map(([y, ...v]) => [y, y > USEFUL_STUDY.lastActual ? 'scenario' : 'actual', ...v].join(','))];

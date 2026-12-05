@@ -128,7 +128,7 @@ function seo(page, path) {
   } else if (page.kind === 'insight' && page.slug === 'world-energy-by-source') {
     const u = page.useful, p = u.study, total = (r) => r.slice(1).reduce((a, v) => a + v, 0), solar = u.keys.indexOf('solar') + 1;
     const row = (y) => u.rows.find((r) => r[0] === y), last = row(p.lastActual), r2050 = row(2050), pathNow = u.path.at(-1);
-    title = `${page.title}, with a Scenario to ${u.rows.at(-1)[0]}`;
+    title = `${page.title}: Useful Energy by Source`;
     description = `Solar supplied ${(last[solar] / total(last) * 100).toFixed(1)}% of world useful energy in ${p.lastActual}; in the Way et al. (2022) fast-transition scenario it supplies ${Math.round(r2050[solar] / total(r2050) * 100)}% by 2050. ${p.lastActual} solar output was ${Math.round(pathNow[1] / pathNow[2] * 100)}% of the scenario path, wind ${Math.round(pathNow[3] / pathNow[4] * 100)}%. Coal, oil, gas, nuclear, renewables, wind and solar every year since ${u.rows[0][0]}.`;
     crumbs.push({ name: 'Insights', url: `${SITE}/energy-prices/insights` }, { name: 'World energy by source', url: canonical });
     ld = [dataset(`World useful energy by source, ${u.rows[0][0]} to ${u.rows.at(-1)[0]}`, description, { temporalCoverage: `${u.rows[0][0]}/${u.rows.at(-1)[0]}`, isBasedOn: [p.owid, p.url], distribution: [{ '@type': 'DataDownload', encodingFormat: 'text/csv', contentUrl: `${absolute(dataPath)}/downloads/world-energy-by-source.csv.gz` }] })];
