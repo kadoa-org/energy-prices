@@ -7,7 +7,7 @@ import CommandPalette from './CommandPalette';
 import StateExplorer from './StateExplorer';
 import OilShocks from './OilShocks';
 import Co2Changes, { Co2Ranges } from './Co2Changes';
-import EnergyStream, { PathCompare, SOURCES, toRecords } from './WorldEnergy';
+import EnergyStream, { FOSSIL, ScenarioExplorer, SOURCES, pct, spell, toRecords, total as sumOf } from './WorldEnergy';
 import FuelWork from './FuelWork';
 import PriceSpread from './PriceSpread';
 import GapDots from './GapDots';
@@ -1293,57 +1293,69 @@ function FossilCo2Insight({ page }) {
   </>;
 }
 
+// History labels: inside the band where it fits, else outside the stream with a leader on wide screens.
+const HISTORY_LABELS = [
+  { key: 'gas', year: 2012 }, { key: 'oil', year: 2012 }, { key: 'coal', year: 2012 },
+  { key: 'coal', year: 1925, side: 'left' }, { key: 'biomass', year: 1905, side: 'right' },
+  { key: 'renewables', year: 1965, side: 'right' }, { key: 'nuclear', year: 1985, side: 'right' },
+  { key: 'wind', year: 2015, side: 'right' }, { key: 'solar', year: 2024, side: 'right' },
+];
 function WorldEnergyInsight({ page }) {
-  const u = page.useful, p = u.study, records = toRecords(u.rows, u.keys);
-  const total = (r) => u.keys.reduce((s, k) => s + r[k], 0);
-  const share = (r, k) => (r[k] / total(r)) * 100;
-  const year = (y) => records.find((r) => r.year === y);
-  const last = year(p.lastActual), decade = year(p.lastActual - 10), r2050 = year(2050);
-  const future = records.filter((r) => r.year > p.lastActual);
-  const solarFirst = future.find((r) => u.keys.every((k) => r.solar >= r[k])).year;
-  const pathNow = u.path.at(-1), ofPath = (a, b) => `${Math.round((a / b) * 100)}%`;
-  const table = [...records].reverse().filter((r) => r.year % 5 === 0 || r.year >= 2015 && r.year <= p.lastActual);
+  const u = page.useful, p = u.study, keys = u.keys;
+  const history = toRecords(u.history, keys);
+  const share = (r, k) => r[k] / sumOf(r, keys);
+  const year = (y) => history.find((r) => r.year === y);
+  const now = year(p.estimateYear), decade = year(p.estimateYear - 10);
+  const ends = u.scenarios.map((s) => ({ ...s, end: toRecords([s.rows.at(-1)], keys)[0] }));
+  const fossil = (r) => FOSSIL.reduce((a, k) => a + r[k], 0) / sumOf(r, keys);
+  const endYear = ends[0].end.year;
+  const byFossil = [...ends].sort((a, b) => fossil(a.end) - fossil(b.end));
+  const table = [...history].reverse().filter((r) => r.year % 5 === 0 || r.year >= 2015);
   const columns = [
-    { key: 'year', header: 'Year', render: (r) => (r.year > p.lastActual ? `${r.year} (scenario)` : r.year) },
+    { key: 'year', header: 'Year', render: (r) => (r.year === p.estimateYear ? `${r.year} (estimate)` : r.year) },
     ...SOURCES.map((s) => ({ key: s.key, header: s.name, align: 'right', render: (r) => number(r[s.key]) })),
-    { key: 'total', header: 'Total', align: 'right', render: (r) => number(total(r)) },
+    { key: 'total', header: 'Total', align: 'right', render: (r) => number(sumOf(r, keys)) },
+  ];
+  const scenarioColumns = [
+    { key: 'name', header: 'Scenario', render: (s) => `${s.publisher} ${s.name}` },
+    { key: 'fossil', header: `Fossil fuels, ${endYear}`, align: 'right', render: (s) => pct(fossil(s.end)) },
+    { key: 'solar', header: `Solar, ${endYear}`, align: 'right', render: (s) => pct(share(s.end, 'solar')) },
+    { key: 'wind', header: `Wind, ${endYear}`, align: 'right', render: (s) => pct(share(s.end, 'wind')) },
+    { key: 'nuclear', header: `Nuclear, ${endYear}`, align: 'right', render: (s) => pct(share(s.end, 'nuclear')) },
+    { key: 'total', header: `Total, ${endYear}, TWh`, align: 'right', render: (s) => number(sumOf(s.end, keys)) },
   ];
   return <>
-    <div className="title-block"><h1 className="dk-h1">{page.title}</h1><p className="lede">Solar supplied {share(last, 'solar').toFixed(1)}% of the world&apos;s useful energy in {p.lastActual}, up from {share(decade, 'solar').toFixed(1)}% in {decade.year}. In a fast-transition scenario from Oxford researchers it becomes the largest source by {solarFirst} and supplies {Math.round(share(r2050, 'solar'))}% by 2050. Solar output in {p.lastActual} was {ofPath(pathNow[1], pathNow[2])} of that path, wind {ofPath(pathNow[3], pathNow[4])}.</p></div>
+    <div className="title-block"><h1 className="dk-h1">{page.title}</h1><p className="lede">Solar supplied an estimated {pct(share(now, 'solar'))} of the world&apos;s useful energy in {p.estimateYear}, up from {pct(share(decade, 'solar'))} in {decade.year}; fossil fuels supplied {pct(fossil(now))}. In {spell(ends.length)} published scenarios, fossil fuels supply between {pct(fossil(byFossil[0].end))} and {pct(fossil(byFossil.at(-1).end))} of useful energy in {endYear}.</p></div>
     <ChartCard
       id="world-energy-title"
-      title={`Useful energy by source, ${records[0].year} to ${records.at(-1).year} (scenario from ${p.lastActual + 1})`}
-      description="Fossil fuels on the left, clean power on the right; each source keeps its place. The width of the stream is the total."
+      title={`Useful energy by source, ${history[0].year} to ${p.estimateYear}`}
+      description={`Fossil fuels on the left, clean power on the right; each source keeps its place. The width of the stream is the total. ${p.estimateYear} is an estimate.`}
       tabs={[
-        { label: 'Chart', content: <EnergyStream rows={u.rows} keys={u.keys} study={p} /> },
+        { label: 'Chart', content: <EnergyStream rows={u.history} keys={keys} labels={HISTORY_LABELS} axisMax={100000} centre px={{ narrow: 4, wide: 5 }}
+          kindOf={(yr) => (yr === p.estimateYear ? 'Estimate' : null)}
+          label={`World useful energy by source from ${history[0].year} to ${p.estimateYear}. In ${p.estimateYear} the world used an estimated ${number(sumOf(now, keys))} TWh, ${pct(share(now, 'solar'))} from solar and ${pct(fossil(now))} from fossil fuels. The table tab lists every value.`} /> },
         { label: 'Tabular data', short: 'Tabular', content: <ShowMore total={table.length} initial={15} step={60} noun="years">{(n) => <DataTable rows={table.slice(0, n)} columns={columns} rowKey={(r) => r.year} />}</ShowMore> },
-        { label: 'Download', content: <><p className="download-intro">World useful energy by source every year from {records[0].year} to {records.at(-1).year}, in TWh, as a gzipped CSV. Years after {p.lastActual} are the scenario.</p><Download file="world-energy-by-source.csv.gz" common={page.common} /></> },
+        { label: 'Download', content: <><p className="download-intro">World useful energy by source every year from {history[0].year} to {p.estimateYear}, and every scenario to {endYear}, in TWh, as a gzipped CSV.</p><Download file="world-energy-by-source.csv.gz" common={page.common} /></> },
       ]}
     />
     <ChartCard
-      id="world-energy-path-title"
-      title={`Solar and wind output compared with the fast-transition path, ${u.path[0][0]} to ${p.lastActual}`}
-      description="Useful energy in TWh a year."
+      id="world-energy-scenarios-title"
+      title={`Useful energy by source to ${endYear} in ${spell(ends.length)} scenarios`}
+      description="Pick a scenario. None is a forecast: each shows where a set of assumptions leads."
       tabs={[
-        { label: 'Chart', content: <PathCompare path={u.path} /> },
-        { label: 'Tabular data', short: 'Tabular', content: <DataTable rows={[...u.path].reverse()} columns={[
-          { key: 'year', header: 'Year', render: (r) => r[0] },
-          { key: 'solar', header: 'Solar', align: 'right', render: (r) => number(r[1]) },
-          { key: 'solarPath', header: 'Solar path', align: 'right', render: (r) => number(r[2]) },
-          { key: 'wind', header: 'Wind', align: 'right', render: (r) => number(r[3]) },
-          { key: 'windPath', header: 'Wind path', align: 'right', render: (r) => number(r[4]) },
-        ]} rowKey={(r) => r[0]} /> },
+        { label: 'Chart', content: <ScenarioExplorer history={u.history} scenarios={u.scenarios} keys={keys} study={p} initial="iea-steps" /> },
+        { label: 'Comparison', content: <DataTable rows={ends} columns={scenarioColumns} rowKey={(s) => s.id} /> },
       ]}
     />
     <section className="insight-notes">
       <SectionHeading>About the data</SectionHeading>
       <ul>
-        <li>Useful energy is what is left after waste heat: electricity counts 90% of generation, coal and gas burnt directly about half, oil under a third and traditional biomass a quarter.</li>
-        <li>The scenario is the Fast Transition of Way, Ives, Mealy and Farmer (2022), in which solar, wind, batteries and green hydrogen keep their past growth rates until they dominate; it is a scenario, not a forecast.</li>
-        <li>The scenario starts from 2021, so the chart joins it in a straight line from the {p.lastActual} figures by {p.blendEnd} and holds traditional biomass and liquid biofuels, which it leaves out, at their {p.lastActual} level.</li>
-        <li>The scenario also makes fuels from electricity, such as green hydrogen, for industry, long-distance transport and backup power. They carry energy rather than produce it, so their useful energy is counted under the power that made them, mostly solar and wind.</li>
-        <li>Figures before 1965 come from decade estimates, joined in straight lines between them.</li>
-        <li>Sources: <a href={p.owid} target="_blank" rel="noreferrer">Our World in Data</a> (Vaclav Smil, Energy Institute and Ember data) and <a href={p.url} target="_blank" rel="noreferrer">Way et al., Joule, 2022</a>.</li>
+        <li>Useful energy is what is left after waste heat: electricity counts 90% of generation, coal and gas burnt directly about half, oil under a third and traditional biomass a quarter. On this measure electricity weighs more than in primary energy, so solar&apos;s share is higher than the usual primary-energy figure.</li>
+        <li>{p.estimateYear} is an estimate: {p.lastActual} grown by world power generation by source from January to {new Date(`${p.electricityThrough}-01`).toLocaleString('en-US', { month: 'long' })} against the same months a year earlier (<a href={p.ember} target="_blank" rel="noreferrer">Ember</a>), and the projected change in coal, oil and gas use (<a href={p.gcb} target="_blank" rel="noreferrer">Global Carbon Budget</a>).</li>
+        <li>The scenarios come from <a href={p.iea} target="_blank" rel="noreferrer">IEA World Energy Outlook 2026</a>, <a href={p.bp} target="_blank" rel="noreferrer">bp Energy Outlook 2025</a> and <a href={p.way} target="_blank" rel="noreferrer">Way et al. (2022)</a>. Each is converted with the same factors as the history and joins the {p.estimateYear} estimate in a straight line by {p.blendEnd}; published years are joined in straight lines.</li>
+        <li>Hydrogen and other fuels made from power or fuel carry energy rather than produce it, so their useful energy is counted under what made them, and the power or fuel used to make them is not counted twice.</li>
+        <li>The scenarios model costs, policies and demand; Way et al. and the IEA include batteries and hydrogen for backup power. None models the supply of materials such as copper and lithium.</li>
+        <li>Figures before 1965 come from decade estimates, joined in straight lines between them. History: <a href={p.owid} target="_blank" rel="noreferrer">Our World in Data</a> (Vaclav Smil, Energy Institute and Ember data).</li>
       </ul>
     </section>
   </>;

@@ -9,7 +9,7 @@ import { utilityName } from '../src/names.mjs';
 import { CAR_LISTS, CAR_SALES_PERIOD, MILES_A_YEAR, carCosts } from '../src/cars.mjs';
 import { ENERGY_BURDEN, GRID_COSTS, GRID_COSTS_STUDY, PJM_ZONE_COSTS } from '../src/gridCosts.mjs';
 import { CO2_2026_FUELS, CO2_2026_REGIONS, CO2_ROWS, CO2_STUDY } from '../src/co2Emissions.mjs';
-import { USEFUL_KEYS, USEFUL_PATH, USEFUL_ROWS, USEFUL_STUDY } from '../src/usefulEnergy.mjs';
+import { USEFUL_HISTORY, USEFUL_KEYS, USEFUL_SCENARIOS, USEFUL_STUDY } from '../src/usefulEnergy.mjs';
 
 const root = resolve(import.meta.dirname, '..');
 // The dataset pipeline lives outside this repository; point ENERGY_DATASET_DIR at its folder (a local .env works).
@@ -893,13 +893,19 @@ const gridCosts = (() => {
   await writeFile(join(out, `downloads/${slug}.csv.gz`), gzipSync(lines.join('\n') + '\n'));
 }
 {
-  // World useful energy by source since 1880 with the Way et al. (2022) fast-transition scenario: a fixed series, not
-  // part of the energy export.
+  // World useful energy by source since 1880, the current year estimated, and published scenarios to 2050 on the same
+  // basis: a fixed series, not part of the energy export.
   const slug = 'world-energy-by-source';
-  const title = 'World energy mix since 1880, and a 2060 scenario';
-  INSIGHTS.unshift({ slug, title, summary: `Useful energy from coal, oil, gas, nuclear, renewables, wind and solar every year since ${USEFUL_ROWS[0][0]}, and a fast-transition scenario to ${USEFUL_ROWS.at(-1)[0]}, with solar and wind compared with its path.` });
-  await page(`insights/${slug}`, `${BASE}/insights/${slug}`, { kind: 'insight', slug, title, useful: { study: USEFUL_STUDY, keys: USEFUL_KEYS, rows: USEFUL_ROWS, path: USEFUL_PATH } });
-  const lines = [['year', 'kind', ...USEFUL_KEYS.map((k) => `${k}_twh`)].join(','), ...USEFUL_ROWS.map(([y, ...v]) => [y, y > USEFUL_STUDY.lastActual ? 'scenario' : 'actual', ...v].join(','))];
+  const words = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];
+  const title = `World energy mix since 1880, and ${words[USEFUL_SCENARIOS.length] ?? USEFUL_SCENARIOS.length} scenarios to ${USEFUL_SCENARIOS[0].rows.at(-1)[0]}`;
+  INSIGHTS.unshift({ slug, title, summary: `Useful energy from coal, oil, gas, nuclear, renewables, wind and solar every year since ${USEFUL_HISTORY[0][0]}, and ${USEFUL_SCENARIOS.length} scenarios from the IEA, bp and Way et al. to ${USEFUL_SCENARIOS[0].rows.at(-1)[0]}.` });
+  await page(`insights/${slug}`, `${BASE}/insights/${slug}`, { kind: 'insight', slug, title, useful: { study: USEFUL_STUDY, keys: USEFUL_KEYS, history: USEFUL_HISTORY, scenarios: USEFUL_SCENARIOS } });
+  const kind = (y) => (y === USEFUL_STUDY.estimateYear ? 'estimate' : 'actual');
+  const lines = [
+    ['scenario', 'year', 'kind', ...USEFUL_KEYS.map((k) => `${k}_twh`)].join(','),
+    ...USEFUL_HISTORY.map(([y, ...v]) => ['history', y, kind(y), ...v].join(',')),
+    ...USEFUL_SCENARIOS.flatMap((sc) => sc.rows.map(([y, ...v]) => [sc.id, y, 'scenario', ...v].join(','))),
+  ];
   await writeFile(join(out, `downloads/${slug}.csv.gz`), gzipSync(lines.join('\n') + '\n'));
 }
 if (INSIGHTS.length) await page('insights', `${BASE}/insights`, { kind: 'insights', insights: INSIGHTS });
@@ -910,7 +916,7 @@ await page('about', `${BASE}/about`, { kind: 'about', counts: { series: manifest
 const ANNOUNCE = {
   slug: 'world-energy-by-source',
   until: '2026-12-20',
-  text: 'World energy mix since 1880, and a 2060 scenario',
+  text: 'World energy mix since 1880, and nine scenarios to 2050',
 };
 const announced = INSIGHTS.find((i) => i.slug === ANNOUNCE.slug);
 if (announced && ANNOUNCE.text && new Date().toISOString().slice(0, 10) <= ANNOUNCE.until) common.announce = { key: `insights/${announced.slug}`, href: announced.href ?? `${BASE}/insights/${announced.slug}`, title: ANNOUNCE.text };

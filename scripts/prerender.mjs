@@ -126,12 +126,13 @@ function seo(page, path) {
     crumbs.push({ name: 'Insights', url: `${SITE}/energy-prices/insights` }, { name: 'Data center grid costs', url: canonical });
     ld = [dataset(`Cost of new US grid projects by whose demand drove it and who is charged, ${g.year}`, description, { temporalCoverage: String(g.year), isBasedOn: [g.study.url, g.study.data], distribution: [{ '@type': 'DataDownload', encodingFormat: 'text/csv', contentUrl: `${absolute(dataPath)}/downloads/data-center-grid-costs.csv.gz` }] })];
   } else if (page.kind === 'insight' && page.slug === 'world-energy-by-source') {
-    const u = page.useful, p = u.study, total = (r) => r.slice(1).reduce((a, v) => a + v, 0), solar = u.keys.indexOf('solar') + 1;
-    const row = (y) => u.rows.find((r) => r[0] === y), last = row(p.lastActual), r2050 = row(2050), pathNow = u.path.at(-1);
+    const u = page.useful, p = u.study, idx = (k) => u.keys.indexOf(k) + 1, total = (r) => r.slice(1).reduce((a, v) => a + v, 0);
+    const fossil = (r) => (r[idx('coal')] + r[idx('oil')] + r[idx('gas')]) / total(r), pc = (v) => `${(v * 100).toFixed(v < 0.1 ? 1 : 0)}%`;
+    const now = u.history.at(-1), first = u.history[0][0], ends = u.scenarios.map((s) => fossil(s.rows.at(-1))), endYear = u.scenarios[0].rows.at(-1)[0];
     title = `${page.title}: Useful Energy by Source`;
-    description = `Solar supplied ${(last[solar] / total(last) * 100).toFixed(1)}% of world useful energy in ${p.lastActual}; in the Way et al. (2022) fast-transition scenario it supplies ${Math.round(r2050[solar] / total(r2050) * 100)}% by 2050. ${p.lastActual} solar output was ${Math.round(pathNow[1] / pathNow[2] * 100)}% of the scenario path, wind ${Math.round(pathNow[3] / pathNow[4] * 100)}%. Coal, oil, gas, nuclear, renewables, wind and solar every year since ${u.rows[0][0]}.`;
+    description = `Solar supplied an estimated ${pc(now[idx('solar')] / total(now))} of world useful energy in ${p.estimateYear} and fossil fuels ${pc(fossil(now))}. In ${['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'][u.scenarios.length] ?? u.scenarios.length} scenarios from the IEA, bp and Way et al., fossil fuels supply ${pc(Math.min(...ends))} to ${pc(Math.max(...ends))} in ${endYear}. Every source every year since ${first}.`;
     crumbs.push({ name: 'Insights', url: `${SITE}/energy-prices/insights` }, { name: 'World energy by source', url: canonical });
-    ld = [dataset(`World useful energy by source, ${u.rows[0][0]} to ${u.rows.at(-1)[0]}`, description, { temporalCoverage: `${u.rows[0][0]}/${u.rows.at(-1)[0]}`, isBasedOn: [p.owid, p.url], distribution: [{ '@type': 'DataDownload', encodingFormat: 'text/csv', contentUrl: `${absolute(dataPath)}/downloads/world-energy-by-source.csv.gz` }] })];
+    ld = [dataset(`World useful energy by source, ${first} to ${p.estimateYear}, and scenarios to ${endYear}`, description, { temporalCoverage: `${first}/${endYear}`, isBasedOn: [p.owid, p.iea, p.bp, p.way, p.ember, p.gcb], distribution: [{ '@type': 'DataDownload', encodingFormat: 'text/csv', contentUrl: `${absolute(dataPath)}/downloads/world-energy-by-source.csv.gz` }] })];
   } else if (page.kind === 'insight' && page.slug === 'fossil-co2-2026') {
     const c = page.co2, rows = c.rows, now = rows.at(-1), prev = rows.at(-2), by = Object.fromEntries(rows.map(([y, , v]) => [y, v]));
     const fuel = (name) => c.fuels.find((f) => f.name === name).change;

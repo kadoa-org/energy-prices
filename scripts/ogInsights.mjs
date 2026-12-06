@@ -26,16 +26,18 @@ if (grid) {
 }
 const world = load('world-energy-by-source');
 if (world) {
-  // Solar's share now and in 2050 in the scenario, and how close it is to the scenario path.
-  const u = world.useful, p = u.study, solar = u.keys.indexOf('solar') + 1, total = (r) => r.slice(1).reduce((a, v) => a + v, 0);
-  const row = (y) => u.rows.find((r) => r[0] === y), last = row(p.lastActual), r2050 = row(2050), now = u.path.at(-1);
+  // Solar's share now, and the fossil share at the two ends of the IEA's range.
+  const u = world.useful, p = u.study, idx = (k) => u.keys.indexOf(k) + 1, total = (r) => r.slice(1).reduce((a, v) => a + v, 0);
+  const fossil = (r) => (r[idx('coal')] + r[idx('oil')] + r[idx('gas')]) / total(r), pc = (v) => `${(v * 100).toFixed(v < 0.1 ? 1 : 0)}%`;
+  const now = u.history.at(-1);
+  const iea = (id) => u.scenarios.find((s) => s.id === id), endYear = u.scenarios[0].rows.at(-1)[0];
   images.push({
-    out: join(data, 'og-world-energy-by-source.png'), title: world.title, source: 'Our World in Data, Way et al. (2022)',
-    key: 'Solar\'s share of world useful energy, and its output against the fast-transition path.',
+    out: join(data, 'og-world-energy-by-source.png'), title: world.title, source: 'Our World in Data, IEA, bp, Way et al.',
+    key: `Solar's share of world useful energy now, and the fossil share in ${endYear} in IEA scenarios.`,
     figures: [
-      { value: `${(last[solar] / total(last) * 100).toFixed(1)}%`, label: `of useful energy from solar, ${p.lastActual}`, colour: ORANGE },
-      { value: `${Math.round(r2050[solar] / total(r2050) * 100)}%`, label: 'in 2050 in the scenario', colour: ORANGE },
-      { value: `${Math.round(now[1] / now[2] * 100)}%`, label: `of the scenario path, ${p.lastActual}`, colour: BLUE },
+      { value: pc(now[idx('solar')] / total(now)), label: `of useful energy from solar, ${p.estimateYear} estimate`, colour: ORANGE },
+      { value: pc(fossil(iea('iea-cps').rows.at(-1))), label: `fossil fuels in ${endYear}, IEA current policies`, colour: BLUE },
+      { value: pc(fossil(iea('iea-nze').rows.at(-1))), label: `fossil fuels in ${endYear}, IEA net zero`, colour: BLUE },
     ],
   });
 }

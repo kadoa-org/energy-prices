@@ -469,9 +469,6 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,su
 .stream{width:100%;overflow:hidden}.stream svg{display:block}
 .stream__tick{font-size:14px;fill:#6b7276}.stream__axis-title{font-size:16px;font-weight:700;fill:#0b0c0c}
 .stream__label{font-size:16px;font-weight:700}.stream__label--halo{paint-order:stroke;stroke:#fff;stroke-width:4px;stroke-linejoin:round}
-.path-compare{display:flex;flex-wrap:wrap;gap:16px 40px}.path-compare svg{display:block}
-.path-compare__title{font-size:16px;font-weight:700;fill:#0b0c0c}.path-compare__end{font-size:16px;font-weight:700}
-.path-compare text{paint-order:stroke;stroke:#fff;stroke-width:4px;stroke-linejoin:round}
 .stream__tick--halo{paint-order:stroke;stroke:#fff;stroke-width:4px;stroke-linejoin:round}
 .stream__key{display:flex;flex-wrap:wrap;gap:6px 6px;margin:0 0 8px}
 .stream__key button{display:inline-flex;align-items:center;gap:7px;font:inherit;font-size:16px;color:#0b0c0c;background:#fff;border:1px solid #b1b4b6;border-radius:4px;padding:5px 10px;cursor:pointer;min-height:36px}
@@ -487,4 +484,11 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,su
 .stream__tip-head{display:flex;justify-content:space-between;align-items:baseline;font-size:16px;margin-bottom:4px}.stream__tip-head span{color:#505a5f;font-size:14px}
 .stream__tip table{border-collapse:collapse;font-feature-settings:"tnum"}.stream__tip td{padding:2px 0;white-space:nowrap}
 .stream__tip td+td{text-align:right;padding-left:8px}.stream__tip td i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px}
-.stream__tip tr.is-on td{font-weight:700}.stream__tip-total td{border-top:1px solid #b1b4b6;padding-top:4px;font-weight:700}
+.stream__tip tr.is-on td{font-weight:700}/* Scenario picker: one toggle button per scenario, publisher above the name. */
+.scenarios__pick{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px}
+.scenarios__pick button{display:flex;flex-direction:column;align-items:flex-start;font:inherit;font-size:16px;color:#0b0c0c;background:#fff;border:1px solid #b1b4b6;border-radius:4px;padding:5px 10px;cursor:pointer;text-align:left;min-height:44px}
+.scenarios__pick button small{font-size:14px;color:#505a5f}
+.scenarios__pick button:hover{border-color:#0b0c0c}.scenarios__pick button:focus-visible{outline:3px solid #ffdd00;outline-offset:0;box-shadow:inset 0 0 0 2px #0b0c0c}
+.scenarios__pick button[aria-pressed="true"]{border-color:#0b0c0c;box-shadow:inset 0 0 0 2px #0b0c0c;font-weight:700}
+.scenarios__note{font-size:16px;margin:0 0 16px;max-width:70ch}
+.stream__tip-total td{border-top:1px solid #b1b4b6;padding-top:4px;font-weight:700}
