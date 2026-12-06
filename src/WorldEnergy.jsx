@@ -1,9 +1,10 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { layout } from './streamLayout.mjs';
 
-// World useful energy by source since 1880 as a ranked stream running down the card: each year's sources sit side by
-// side around a fixed centre, smallest on the left, so the stream's width is the total and sources re-sort as they
-// overtake one another (see streamLayout.mjs). The scenario years sit on a grey band. Drawn as SVG at the card's width.
+// World useful energy by source since 1880 as a stream running down the card: each year's sources sit side by side
+// around a fixed centre in one fixed order (fossil fuels on the left, clean power on the right), so every source keeps
+// its lane and the stream's width is the total (see streamLayout.mjs). The scenario years sit on a grey band. Drawn as
+// SVG at the card's width.
 //
 // Interaction follows the usual streamgraph practice: pointing at the stream shows one tooltip with every source's
 // value that year and fades the other sources, since bands share their edges and an outline would fall on the
@@ -20,19 +21,17 @@ export const SOURCES = [
   { key: 'renewables', name: 'Hydro and other renewables', short: 'Hydro and other', fill: '#009E73', dark: true },
   { key: 'wind', name: 'Wind', fill: '#56B4E9' },
   { key: 'solar', name: 'Solar', fill: '#E69F00' },
-  { key: 'p2x', name: 'Green hydrogen', fill: '#d4489a' },
 ];
 const BY_KEY = Object.fromEntries(SOURCES.map((s) => [s.key, s]));
 // Faded sources all turn one light grey: fading by opacity would leave black oil a mid grey that reads as gas.
 const INK = '#0b0c0c', MUTED = '#6b7276', GRID = 'rgba(0,0,0,0.07)', BAND = '#f3f2f1', FADED = '#e3e3e3', FADED_TEXT = '#9a9fa3';
 // Labels in priority order: inside the layer when it fits, else (wide screens only) outside the stream with a leader.
 const LABELS = [
-  { key: 'solar', year: 2054 }, { key: 'wind', year: 2054 }, { key: 'p2x', year: 2058 },
+  { key: 'solar', year: 2054 }, { key: 'wind', year: 2054 }, { key: 'renewables', year: 2054 },
   { key: 'gas', year: 2012 }, { key: 'oil', year: 2012 }, { key: 'coal', year: 2012 },
-  { key: 'coal', year: 1925, side: 'right' }, { key: 'biomass', year: 1905, side: 'left' },
-  { key: 'renewables', year: 1985, side: 'left' }, { key: 'nuclear', year: 1998, side: 'left' },
+  { key: 'coal', year: 1925, side: 'left' }, { key: 'biomass', year: 1905, side: 'right' },
+  { key: 'nuclear', year: 1985, side: 'right' }, { key: 'renewables', year: 1965, side: 'right' },
 ];
-const STEP = 0.25; // streamLayout's sampling step, in years
 const twh = (v) => Math.round(v).toLocaleString('en-US');
 
 export function useWidth(initial) {
@@ -66,7 +65,7 @@ export default function EnergyStream({ rows, keys, study }) {
   const cx = narrow ? width / 2 : width - 20 - (maxTotal / 2) * k;
   const y = (t) => TOP + (t - Y0) * PX, x = (v) => cx + v * k;
   const H = y(Y1) + (narrow ? 64 : 70);
-  const at = (layer, year) => layer.points[Math.round((year - Y0) / STEP)];
+  const at = (layer, year) => layer.points[year - Y0];
   const textW = (s) => s.length * (narrow ? 8.4 : 9.4);
   const ticks = []; for (let yr = Y0; yr <= Y1; yr += 20) ticks.push(yr);
   const axY = y(Y1) + 18, ax0 = x(-maxTotal / 2), axStep = narrow ? 50000 : 25000;

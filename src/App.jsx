@@ -1313,7 +1313,7 @@ function WorldEnergyInsight({ page }) {
     <ChartCard
       id="world-energy-title"
       title={`Useful energy by source, ${records[0].year} to ${records.at(-1).year} (scenario from ${p.lastActual + 1})`}
-      description="Sources are ranked smallest to largest from the left. The width of the stream is the total."
+      description="Fossil fuels on the left, clean power on the right; each source keeps its place. The width of the stream is the total."
       tabs={[
         { label: 'Chart', content: <EnergyStream rows={u.rows} keys={u.keys} study={p} /> },
         { label: 'Tabular data', short: 'Tabular', content: <ShowMore total={table.length} initial={15} step={60} noun="years">{(n) => <DataTable rows={table.slice(0, n)} columns={columns} rowKey={(r) => r.year} />}</ShowMore> },
@@ -1341,7 +1341,7 @@ function WorldEnergyInsight({ page }) {
         <li>Useful energy is what is left after waste heat: electricity counts 90% of generation, coal and gas burnt directly about half, oil under a third and traditional biomass a quarter.</li>
         <li>The scenario is the Fast Transition of Way, Ives, Mealy and Farmer (2022), in which solar, wind, batteries and green hydrogen keep their past growth rates until they dominate; it is a scenario, not a forecast.</li>
         <li>The scenario starts from 2021, so the chart joins it in a straight line from the {p.lastActual} figures by {p.blendEnd} and holds traditional biomass and liquid biofuels, which it leaves out, at their {p.lastActual} level.</li>
-        <li>Green hydrogen stands for fuels made with electricity, such as hydrogen from electrolysis, which the scenario uses for industry, long-distance transport and backup power.</li>
+        <li>The scenario also makes fuels from electricity, such as green hydrogen, for industry, long-distance transport and backup power. They carry energy rather than produce it, so their useful energy is counted under the power that made them, mostly solar and wind.</li>
         <li>Figures before 1965 come from decade estimates, joined in straight lines between them.</li>
         <li>Sources: <a href={p.owid} target="_blank" rel="noreferrer">Our World in Data</a> (Vaclav Smil, Energy Institute and Ember data) and <a href={p.url} target="_blank" rel="noreferrer">Way et al., Joule, 2022</a>.</li>
       </ul>
