@@ -485,10 +485,23 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,su
 .stream__tip table{border-collapse:collapse;font-feature-settings:"tnum"}.stream__tip td{padding:2px 0;white-space:nowrap}
 .stream__tip td+td{text-align:right;padding-left:8px}.stream__tip td i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px}
 .stream__tip tr.is-on td{font-weight:700}/* Scenario picker: one toggle button per scenario, publisher above the name. */
-.scenarios__pick{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px}
-.scenarios__pick button{display:flex;flex-direction:column;align-items:flex-start;font:inherit;font-size:16px;color:#0b0c0c;background:#fff;border:1px solid #b1b4b6;border-radius:4px;padding:5px 10px;cursor:pointer;text-align:left;min-height:44px}
-.scenarios__pick button small{font-size:14px;color:#505a5f}
-.scenarios__pick button:hover{border-color:#0b0c0c}.scenarios__pick button:focus-visible{outline:3px solid #ffdd00;outline-offset:0;box-shadow:inset 0 0 0 2px #0b0c0c}
-.scenarios__pick button[aria-pressed="true"]{border-color:#0b0c0c;box-shadow:inset 0 0 0 2px #0b0c0c;font-weight:700}
+/* Scenario picker: small radios in one column per publisher (three side by side from 640px). The input fills the
+   44px target and stays invisible; the label draws the 24px circle, its dot when checked, a grey ring on hover and the
+   yellow focus ring. */
+.scenarios__pick{border:0;margin:0 0 16px;padding:0;min-width:0}
+.scenarios__legend{font-size:19px;font-weight:700;padding:0;margin:0 0 4px}
+.scenarios__hint{font-size:16px;color:#505a5f;margin:0 0 12px}
+.scenarios__groups{display:grid;gap:12px 32px}
+@media (min-width:640px){.scenarios__groups{grid-template-columns:repeat(3,max-content)}}
+.scenarios__publisher{font-size:16px;font-weight:700;margin:0 0 2px}
+.scenarios__radio{position:relative;display:block;min-height:40px;padding-left:34px;font-size:16px}
+.scenarios__radio input{position:absolute;z-index:1;top:-2px;left:-10px;width:44px;height:44px;margin:0;opacity:0;cursor:pointer}
+.scenarios__radio label{display:inline-block;padding:10px 8px 10px 4px;cursor:pointer;touch-action:manipulation;line-height:20px}
+.scenarios__radio label::before{content:"";box-sizing:border-box;position:absolute;top:8px;left:0;width:24px;height:24px;border:2px solid #0b0c0c;border-radius:50%;background:#fff}
+.scenarios__radio label::after{content:"";position:absolute;top:14px;left:6px;width:0;height:0;border:6px solid #0b0c0c;border-radius:50%;opacity:0;background:#0b0c0c}
+.scenarios__radio input:checked+label::after{opacity:1}
+.scenarios__radio input:hover+label::before{box-shadow:0 0 0 10px #b1b4b6}
+.scenarios__radio input:focus-visible+label::before{border-width:4px;outline:3px solid transparent;box-shadow:0 0 0 4px #ffdd00}
+.scenarios__radio input:focus-visible:hover+label::before{box-shadow:0 0 0 4px #ffdd00,0 0 0 10px #b1b4b6}
 .scenarios__note{font-size:16px;margin:0 0 16px;max-width:70ch}
 .stream__tip-total td{border-top:1px solid #b1b4b6;padding-top:4px;font-weight:700}

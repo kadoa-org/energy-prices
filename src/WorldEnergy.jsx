@@ -174,6 +174,9 @@ const SCENARIO_LABELS = [
   { key: 'gas', year: 2046 }, { key: 'oil', year: 2046 }, { key: 'coal', year: 2046 },
   { key: 'gas', year: 2012 }, { key: 'oil', year: 2012 }, { key: 'coal', year: 2012 },
 ];
+// The picker groups the scenarios by publisher, one column each; scenarios keep build.mjs's order within a group.
+const PUBLISHERS = ['IEA', 'bp', 'Way et al.'];
+const slug = (s) => s.toLowerCase().replace(/[^a-z]+/g, '-');
 export function ScenarioExplorer({ history, scenarios, keys, study, initial }) {
   const [id, setId] = useState(initial);
   const base = useMemo(() => history.filter((r) => r[0] >= SCENARIO_FROM), [history]);
@@ -182,10 +185,12 @@ export function ScenarioExplorer({ history, scenarios, keys, study, initial }) {
   const shownRef = useRef(shown);
   useEffect(() => {
     // Tween every value from what is on screen to the new scenario, so switching shows what changes.
+    // Readers who ask for reduced motion get the new scenario at once.
+    const ms = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : TWEEN_MS;
     const from = shownRef.current, t0 = performance.now();
     let frame;
     const step = (now) => {
-      const u = Math.min(1, (now - t0) / TWEEN_MS), e = u < 0.5 ? 2 * u * u : 1 - (-2 * u + 2) ** 2 / 2;
+      const u = ms ? Math.min(1, (now - t0) / ms) : 1, e = u < 0.5 ? 2 * u * u : 1 - (-2 * u + 2) ** 2 / 2;
       const next = target.map((r, i) => r.map((v, j) => (j === 0 ? v : from[i][j] + (v - from[i][j]) * e)));
       shownRef.current = next;
       setShown(next);
@@ -199,12 +204,20 @@ export function ScenarioExplorer({ history, scenarios, keys, study, initial }) {
   const end = scenario.rows.at(-1), endRec = toRecords([end], keys)[0], endSum = total(endRec, keys);
   const fossil = FOSSIL.reduce((a, k) => a + endRec[k], 0) / endSum;
   return <div className="scenarios">
-    <div className="scenarios__pick" role="group" aria-label="Scenario">
-      {scenarios.map((s) => <button key={s.id} type="button" aria-pressed={s.id === id} onClick={() => setId(s.id)}>
-        <small>{s.publisher}</small>{s.name}
-      </button>)}
-    </div>
-    <p className="scenarios__note"><b>{scenario.publisher} {scenario.name}:</b> {scenario.note} Fossil fuels supply {pct(fossil)} of useful energy in {end[0]}, solar {pct(endRec.solar / endSum)}.</p>
+    <fieldset className="scenarios__pick" aria-describedby="scenario-hint">
+      <legend className="scenarios__legend">Scenario</legend>
+      <p id="scenario-hint" className="scenarios__hint">Within each publisher, from most to least fossil fuel in {end[0]}</p>
+      <div className="scenarios__groups">
+        {PUBLISHERS.map((pub) => <div key={pub} className="scenarios__group" role="group" aria-labelledby={`scenario-${slug(pub)}`}>
+          <p id={`scenario-${slug(pub)}`} className="scenarios__publisher">{pub}</p>
+          {scenarios.filter((s) => s.publisher === pub).map((s) => <div key={s.id} className="scenarios__radio">
+            <input id={`scenario-${s.id}`} type="radio" name="scenario" value={s.id} checked={s.id === id} onChange={() => setId(s.id)} />
+            <label htmlFor={`scenario-${s.id}`}>{s.name}</label>
+          </div>)}
+        </div>)}
+      </div>
+    </fieldset>
+    <p className="scenarios__note" aria-live="polite"><b>{scenario.publisher} {scenario.name}:</b> {scenario.note} Fossil fuels supply {pct(fossil)} of useful energy in {end[0]}, solar {pct(endRec.solar / endSum)}.</p>
     <EnergyStream rows={shown} keys={keys} labels={SCENARIO_LABELS} axisMax={125000} maxTotal={maxTotal} px={{ narrow: 8, wide: 10 }} tickStep={10}
       band={{ from: study.estimateYear + 0.5, label: 'Scenario', short: 'Scenario' }}
       kindOf={(yr) => (yr > study.estimateYear ? `${scenario.publisher} ${scenario.name}` : yr === study.estimateYear ? 'Estimate' : null)}
