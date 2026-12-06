@@ -66,12 +66,13 @@ export default function EnergyStream({ rows, keys, labels = [], band, kindOf = (
   // On phones the stream is centred; on wide screens too when asked, else it sits right with room for labels on the left.
   const cx = narrow || centre ? width / 2 : width - 20 - (maxTotal / 2) * k;
   const y = (t) => TOP + (t - Y0) * PX, x = (v) => cx + v * k;
-  const H = y(Y1) + (narrow ? 64 : 70);
+  const H = y(Y1) + 54;
   const at = (layer, year) => layer.points[year - Y0];
   const textW = (s) => s.length * (narrow ? 8.4 : 9.4);
   const ticks = []; for (let yr = Math.ceil(Y0 / tickStep) * tickStep; yr <= Y1; yr += tickStep) ticks.push(yr);
-  const axY = y(Y1) + 18, ax0 = x(-maxTotal / 2), axStep = narrow ? 50000 : 25000;
-  const axisTicks = []; for (let v = 0; v <= axisMax; v += axStep) if (ax0 + v * k <= width - 2) axisTicks.push(v);
+  // The stream is centred, so its edges move every year and an axis counted from one edge would misread every other
+  // year. A scale bar centred under the stream gives the width instead.
+  const axY = y(Y1) + 22, SCALE = 50000, scaleW = SCALE * k;
 
   // Sources drawn in full colour: the pressed ones, else the one pointed at in the key or the chart.
   const lit = focus.length ? focus : preview ? [preview] : hover?.key ? [hover.key] : null;
@@ -155,12 +156,8 @@ export default function EnergyStream({ rows, keys, labels = [], band, kindOf = (
         {tickLabels.map((yr) => <text key={yr} x={0} y={y(yr) - 5} className="stream__tick stream__tick--halo">{yr}</text>)}
         {bandLabel}
         {hover && <line x1={0} x2={width} y1={y(hover.year)} y2={y(hover.year)} stroke={INK} strokeWidth={1} strokeDasharray="3 3" pointerEvents="none" />}
-        <line x1={ax0} x2={Math.min(width - 1, ax0 + axisMax * k)} y1={axY} y2={axY} stroke="#b1b4b6" />
-        {axisTicks.map((v) => <g key={v}>
-          <line x1={ax0 + v * k} x2={ax0 + v * k} y1={axY} y2={axY + 5} stroke="#b1b4b6" />
-          <text x={ax0 + v * k} y={axY + 22} textAnchor={v === 0 ? 'start' : 'middle'} className="stream__tick">{v.toLocaleString('en-US')}</text>
-        </g>)}
-        <text x={narrow ? 0 : ax0} y={axY + 46} className="stream__axis-title">{narrow ? 'TWh a year, stream width' : 'TWh a year, the width of the stream'}</text>
+        <path d={`M${cx - scaleW / 2},${axY - 6}V${axY}H${cx + scaleW / 2}V${axY - 6}`} fill="none" stroke={INK} strokeWidth={1.5} />
+        <text x={cx} y={axY + 22} textAnchor="middle" className="stream__axis-title">Scale: {SCALE.toLocaleString('en-US')} TWh a year</text>
       </svg>
       {tip}
     </div>
