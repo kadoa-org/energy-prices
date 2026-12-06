@@ -174,9 +174,8 @@ const SCENARIO_LABELS = [
   { key: 'gas', year: 2046 }, { key: 'oil', year: 2046 }, { key: 'coal', year: 2046 },
   { key: 'gas', year: 2012 }, { key: 'oil', year: 2012 }, { key: 'coal', year: 2012 },
 ];
-// The picker groups the scenarios by publisher, one column each; scenarios keep build.mjs's order within a group.
-const PUBLISHERS = ['IEA', 'bp', 'Way et al.'];
-const slug = (s) => s.toLowerCase().replace(/[^a-z]+/g, '-');
+// Scenarios come ordered from the most fossil fuel in the end year to the least (build.mjs), so one slider runs
+// through them in that order.
 export function ScenarioExplorer({ history, scenarios, keys, study, initial }) {
   const [id, setId] = useState(initial);
   const base = useMemo(() => history.filter((r) => r[0] >= SCENARIO_FROM), [history]);
@@ -199,25 +198,25 @@ export function ScenarioExplorer({ history, scenarios, keys, study, initial }) {
     frame = requestAnimationFrame(step);
     return () => cancelAnimationFrame(frame);
   }, [target]);
-  const scenario = scenarios.find((s) => s.id === id);
+  const at = scenarios.findIndex((s) => s.id === id), scenario = scenarios[at];
   const maxTotal = Math.max(...scenarios.flatMap((s) => s.rows.map(([, ...v]) => v.reduce((a, b) => a + b, 0))));
   const end = scenario.rows.at(-1), endRec = toRecords([end], keys)[0], endSum = total(endRec, keys);
   const fossil = FOSSIL.reduce((a, k) => a + endRec[k], 0) / endSum;
   return <div className="scenarios">
-    <fieldset className="scenarios__pick" aria-describedby="scenario-hint">
-      <legend className="scenarios__legend">Scenario</legend>
-      <p id="scenario-hint" className="scenarios__hint">Within each publisher, from most to least fossil fuel in {end[0]}</p>
-      <div className="scenarios__groups">
-        {PUBLISHERS.map((pub) => <div key={pub} className="scenarios__group" role="group" aria-labelledby={`scenario-${slug(pub)}`}>
-          <p id={`scenario-${slug(pub)}`} className="scenarios__publisher">{pub}</p>
-          {scenarios.filter((s) => s.publisher === pub).map((s) => <div key={s.id} className="scenarios__radio">
-            <input id={`scenario-${s.id}`} type="radio" name="scenario" value={s.id} checked={s.id === id} onChange={() => setId(s.id)} />
-            <label htmlFor={`scenario-${s.id}`}>{s.name}</label>
-          </div>)}
-        </div>)}
+    <div className="scenarios__pick">
+      <label htmlFor="scenario-range" className="scenarios__legend">Scenario</label>
+      <div className="scenarios__row">
+        <button type="button" className="scenarios__step" aria-label="Previous scenario, more fossil fuel" disabled={at === 0} onClick={() => setId(scenarios[at - 1].id)}>‹</button>
+        <div className="scenarios__track">
+          <input id="scenario-range" type="range" min={0} max={scenarios.length - 1} step={1} value={at}
+            aria-valuetext={`${scenario.publisher} ${scenario.name}, ${at + 1} of ${scenarios.length}`} onChange={(e) => setId(scenarios[Number(e.target.value)].id)} />
+          <div className="scenarios__ticks" aria-hidden="true">{scenarios.map((s, i) => <i key={s.id} className={i === at ? 'is-on' : undefined} />)}</div>
+        </div>
+        <button type="button" className="scenarios__step" aria-label="Next scenario, less fossil fuel" disabled={at === scenarios.length - 1} onClick={() => setId(scenarios[at + 1].id)}>›</button>
       </div>
-    </fieldset>
-    <p className="scenarios__note" aria-live="polite"><b>{scenario.publisher} {scenario.name}:</b> {scenario.note} Fossil fuels supply {pct(fossil)} of useful energy in {end[0]}, solar {pct(endRec.solar / endSum)}.</p>
+      <div className="scenarios__ends" aria-hidden="true"><span>More fossil fuel</span><span>Less</span></div>
+    </div>
+    <p className="scenarios__note" aria-live="polite"><b className="scenarios__name">{scenario.publisher} {scenario.name}</b>{scenario.note} Fossil fuels supply {pct(fossil)} of useful energy in {end[0]}, solar {pct(endRec.solar / endSum)}.</p>
     <EnergyStream rows={shown} keys={keys} labels={SCENARIO_LABELS} axisMax={125000} maxTotal={maxTotal} px={{ narrow: 8, wide: 10 }} tickStep={10}
       band={{ from: study.estimateYear + 0.5, label: 'Scenario', short: 'Scenario' }}
       kindOf={(yr) => (yr > study.estimateYear ? `${scenario.publisher} ${scenario.name}` : yr === study.estimateYear ? 'Estimate' : null)}
