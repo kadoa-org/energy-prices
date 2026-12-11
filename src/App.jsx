@@ -759,6 +759,70 @@ function GoldExportsInsight({ page }) {
     </section>
   </>;
 }
+// Where the EU's crude oil and gas come from: each supplier's share of imports from outside the EU over 12 months,
+// from Eurostat. One colour per country on both charts, so Russia, the US and Norway read the same in each.
+const IMPORT_COLOURS = { RU: SERIES_COLOURS[1], US: SERIES_COLOURS[0], NO: SERIES_COLOURS[2], KZ: AIRCRAFT, DZ: AIRCRAFT };
+const IMPORT_NAMES = { RU: 'Russia', US: 'United States', NO: 'Norway', KZ: 'Kazakhstan', DZ: 'Algeria' };
+const share = (v) => (v == null ? '–' : `${v < 10 ? v.toFixed(1) : Math.round(v)}%`);
+function ImportShares({ product, codes, what, names = {} }) {
+  const month = (m) => monthLabel(`${m}-01`);
+  const name = (c) => names[c] ?? IMPORT_NAMES[c];
+  const last = product.rows.at(-1);
+  return <LineChart
+    series={codes.map((c) => ({ label: name(c), points: product.rows.map((r) => [`${r.month}-01`, r.share[c]]), colour: IMPORT_COLOURS[c] }))}
+    format={share} axis={(v) => `${v}%`} yTitle="Share over the last 12 months" monthly gapDays={45}
+    label={`Share of EU ${what} imports from outside the EU in the 12 months to ${month(last.month)}: ${codes.map((c) => `${name(c)} ${share(last.share[c])}`).join(', ')}.`}
+  />;
+}
+function EuImportsInsight({ page }) {
+  const { crude, gas } = page.imports;
+  const month = (m) => monthLabel(`${m}-01`);
+  const at = (p, m) => p.rows.find((r) => r.month === m)?.share;
+  const c21 = at(crude, '2021-12'), cNow = crude.rows.at(-1).share, g21 = at(gas, '2021-12'), gNow = gas.rows.at(-1).share;
+  const table = (p, codes, unit) => {
+    const rows = [...p.rows].reverse().filter((r) => r.share[codes[0]] != null);
+    const columns = [
+      { key: 'month', header: '12 months to', render: (r) => month(r.month) },
+      ...codes.map((c, i) => ({ key: c, header: IMPORT_NAMES[c], align: 'right', hideBelow: i > 2 ? 'sm' : undefined, render: (r) => share(r.share[c]) })),
+      { key: 'extra', header: `Month's imports, ${unit}`, align: 'right', hideBelow: 'sm', render: (r) => number(Math.round(r.extra)) },
+    ];
+    return <ShowMore total={rows.length} initial={24} step={120} noun="months">{(n) => <DataTable rows={rows.slice(0, n)} columns={columns} rowKey={(r) => r.month} />}</ShowMore>;
+  };
+  const source = (dataset) => <p className="chart-note">Source: <a href={`https://ec.europa.eu/eurostat/databrowser/view/${dataset}/default/table`} target="_blank" rel="noreferrer">Eurostat</a> imports by country of origin, CC BY 4.0.</p>;
+  return <>
+    <div className="title-block"><h1 className="dk-h1">{page.title}</h1><p className="lede">Russia supplied {share(c21.RU)} of the crude oil the EU imported in 2021 and {share(cNow.RU)} in the 12 months to {month(crude.latest)}. The US and Norway now supply {share(cNow.US) === share(cNow.NO) ? `${share(cNow.US)} each` : `${share(cNow.US)} and ${share(cNow.NO)}`}.</p></div>
+    <ChartCard
+      id="eu-crude"
+      title="Crude oil"
+      tabs={[
+        { label: 'Share by country', short: 'Share', content: <ImportShares product={crude} codes={['RU', 'US', 'NO', 'KZ']} what="crude oil" /> },
+        { label: 'Tabular data', short: 'Tabular', content: table(crude, ['RU', 'US', 'NO', 'KZ'], 'kt') },
+        { label: 'Download', content: <><p className="download-intro">Every month since {month(crude.rows[0].month)} for crude oil and {month(gas.rows[0].month)} for gas: imports from Russia, the US, Norway, Kazakhstan and Algeria, and all imports from outside the EU, in thousand tonnes (crude) and million cubic metres (gas), as a gzipped CSV.</p><Download file="eu-oil-gas-imports.csv.gz" common={page.common} /></> },
+      ]}
+      footer={source('nrg_ti_oilm')}
+    />
+    <ChartCard
+      id="eu-gas"
+      title="Natural gas"
+      tabs={[
+        { label: 'Share by country', short: 'Share', content: <ImportShares product={gas} codes={['NO', 'RU', 'US', 'DZ']} what="gas" names={{ RU: 'Russia*', DZ: 'Algeria*' }} /> },
+        { label: 'Tabular data', short: 'Tabular', content: table(gas, ['NO', 'RU', 'US', 'DZ'], 'mcm') },
+      ]}
+      footer={source('nrg_ti_gasm')}
+    />
+    <section className="insight-notes">
+      <SectionHeading>About the data</SectionHeading>
+      <ul>
+        <li>Shares are of imports from outside the EU. Eurostat&apos;s EU total also counts gas passing between members, about a third of it, which is left out here.</li>
+        <li>*Gas from Ukraine and Belarus is counted as Russian and gas from Tunisia as Algerian: Eurostat names the country a pipeline enters the EU from, and those three pass gas through. Turkey, at {share(gas.top.find((t) => t.code === 'TR')?.share)}, passes both Russian and Azerbaijani gas and is left as reported.</li>
+        <li>Crude is counted by weight, gas by volume, pipeline and LNG together. Russia&apos;s gas share went from {share(g21.RU)} in 2021 to {share(gNow.RU)} in the 12 months to {month(gas.latest)}; the US&apos;s, all of it LNG, from {share(g21.US)} to {share(gNow.US)}.</li>
+        <li>The Russian crude still arriving goes by pipeline to Hungary and Slovakia, which the EU&apos;s 2022 embargo on Russian oil by sea left out.</li>
+        <li>Most of Kazakhstan&apos;s crude reaches Europe through a Russian pipeline to the Black Sea. Eurostat counts it as Kazakh.</li>
+        <li>Members don&apos;t name the origin of all their gas: {share(gNow.NSP)} in the latest 12 months. Eurostat has no EU figures by country for gas in 2019 and 2020 or for crude in December 2012, so the lines break there.</li>
+      </ul>
+    </section>
+  </>;
+}
 // The November 2026 CPI, written up when it came out: what energy did to inflation in the month, and since the war.
 function EnergyInflationInsight({ page }) {
   const c = page.cpi, rows = c.rows, by = Object.fromEntries(rows.map((r) => [r.month, r])), nov = by['2026-11'], mar = by['2026-03'];
@@ -1402,7 +1466,7 @@ function WorldEnergyInsight({ page }) {
   </>;
 }
 
-const INSIGHT_VIEWS = { 'energy-inflation-2026': EnergyInflationInsight, 'world-energy-by-source': WorldEnergyInsight, 'fossil-co2-2026': FossilCo2Insight, 'data-center-grid-costs': DataCenterGridInsight, 'car-fuel-costs': CarFuelInsight, 'pjm-power-prices': PjmPricesInsight, 'investor-owned-utilities': UtilityOwnershipInsight, 'gold-top-export': GoldExportsInsight, 'fuel-minutes-of-work': FuelWorkInsight };
+const INSIGHT_VIEWS = { 'energy-inflation-2026': EnergyInflationInsight, 'world-energy-by-source': WorldEnergyInsight, 'fossil-co2-2026': FossilCo2Insight, 'data-center-grid-costs': DataCenterGridInsight, 'car-fuel-costs': CarFuelInsight, 'pjm-power-prices': PjmPricesInsight, 'investor-owned-utilities': UtilityOwnershipInsight, 'gold-top-export': GoldExportsInsight, 'eu-oil-gas-imports': EuImportsInsight, 'fuel-minutes-of-work': FuelWorkInsight };
 function Insight({ page }) {
   const View = INSIGHT_VIEWS[page.slug];
   return <View page={page} />;

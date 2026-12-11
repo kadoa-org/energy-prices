@@ -934,15 +934,79 @@ const gridCosts = (() => {
   const csv = ['month,all_items_pct,all_items_less_energy_pct,energy_pct,gasoline_pct', ...rows.map((r) => [r.month, r.all, r.less, r.energy, r.gasoline].join(','))].join('\n') + '\n';
   await writeFile(join(out, `downloads/${slug}.csv.gz`), gzipSync(csv));
 }
+// Where the EU's crude oil and gas come from (Eurostat imports by partner, the EU as a whole). Shares are of imports
+// from outside the EU: Eurostat's EU total also counts trade between members, almost none for crude but about a third
+// of gas (transit and re-exports), so each month's base is the total less every member's share. A share over 12
+// months sums the volumes first, so a month with little trade weighs less; it needs 12 consecutive months.
+// Gas names the country it crossed into the EU from for pipeline transit: Ukraine and Belarus export no gas of their
+// own, so theirs is Russian, and Tunisia's is Algerian gas on its way to Italy. Each shown supplier sums its codes.
+const EU_MEMBERS = new Set('AT BE BG HR CY CZ DK EE FI FR DE EL HU IE IT LV LT LU MT NL PL PT RO SK SI ES SE'.split(' '));
+const euImports = (() => {
+  const product = (key, shown) => {
+    const partners = new Map(defs.filter((d) => d.source === 'eurostat-imports' && d.id.startsWith(`eurostat-imports:${key}.`)).map((d) => [d.id.split('.').pop(), new Map(series(d.id).map(([dt, v]) => [dt.slice(0, 7), v]))]));
+    const total = partners.get('TOTAL');
+    if (!total) return null;
+    // The base is the sum of every partner outside the EU, not Eurostat's total less the members: in a month where a
+    // member reports a total without its partners (gas, March 2024) the two differ, and only the partners can be shared
+    // out. Regional groups (Latin America, Near and Middle East) repeat their countries, so only countries, the "other"
+    // residuals and "not specified" are summed; months without partners (gas in 2019 and 2020) drop out.
+    const outside = [...partners].filter(([c]) => (/^[A-Z]{2}$/.test(c) && !EU_MEMBERS.has(c)) || /_OTH$/.test(c) || c === 'NSP');
+    const extra = new Map([...total.keys()].map((m) => [m, outside.reduce((a, [, at]) => a + (at.get(m) ?? 0), 0)]));
+    const months = [...extra.keys()].sort().filter((m) => extra.get(m) > 0);
+    const at = (code, m) => (shown[code] ?? [code]).reduce((a, c) => a + (partners.get(c)?.get(m) ?? 0), 0);
+    const consecutive = (a, b) => addMonths(`${a}-01`, 1).slice(0, 7) === b;
+    const rows = months.map((month, i) => {
+      const w = months.slice(Math.max(0, i - 11), i + 1);
+      const full = w.length === 12 && w.every((m, j) => j === 0 || consecutive(w[j - 1], m));
+      const base = full ? w.reduce((a, m) => a + extra.get(m), 0) : null;
+      const share = (code) => (base ? round((w.reduce((a, m) => a + at(code, m), 0) / base) * 100, 2) : null);
+      return { month, extra: round(extra.get(month), 1), ...Object.fromEntries(Object.keys(shown).map((c) => [c, round(at(c, month), 1)])), share: Object.fromEntries([...Object.keys(shown), 'NSP'].map((c) => [c, share(c)])) };
+    });
+    // A run of months with shares that is shorter than three years and ends in a gap is dropped: too short to show a
+    // trend, it would only stand apart from the line (crude, 2011 and 2012). Longer runs before a gap stay, so the gap
+    // shows as a break (gas, 2019 and 2020). Months without a share before the first kept run go too.
+    const hasShare = (r) => Object.values(r.share)[0] != null;
+    let start = 0;
+    for (let i = 0; i < rows.length; ) {
+      while (i < rows.length && !hasShare(rows[i])) i++;
+      const from = i;
+      while (i < rows.length && hasShare(rows[i])) i++;
+      if (i - from >= 36 || i === rows.length) { start = from; break; }
+    }
+    rows.splice(0, start);
+    // The largest suppliers over the latest 12 months, among every named country outside the EU, transit folded in.
+    const folded = new Set(Object.entries(shown).flatMap(([k, cs]) => cs.filter((c) => c !== k)));
+    const named = [...partners.keys()].filter((c) => /^[A-Z]{2}$/.test(c) && !EU_MEMBERS.has(c) && !folded.has(c));
+    const last = rows.at(-1), w = months.slice(-12);
+    const ranking = named.map((c) => ({ code: c, share: round((w.reduce((a, m) => a + at(c, m), 0) / w.reduce((a, m) => a + extra.get(m), 0)) * 100, 2) })).sort((a, b) => b.share - a.share);
+    return { rows, latest: last.month, top: ranking.slice(0, 10), names: Object.fromEntries(defs.filter((d) => d.source === 'eurostat-imports' && d.id.startsWith(`eurostat-imports:${key}.`)).map((d) => [d.id.split('.').pop(), d.name.replace(/^EU imports of .*? from /, '')])) };
+  };
+  const crude = product('crude', { RU: ['RU'], US: ['US'], NO: ['NO'], KZ: ['KZ'] });
+  const gas = product('gas', { NO: ['NO'], RU: ['RU', 'UA', 'BY'], US: ['US'], DZ: ['DZ', 'TN'] });
+  return crude && gas ? { crude, gas } : null;
+})();
+if (euImports) {
+  const slug = 'eu-oil-gas-imports';
+  const title = "Where the EU's oil and gas come from";
+  // Last in this file and first on the index: the newest insight.
+  INSIGHTS.unshift({ slug, title, summary: 'Each country\'s share of the crude oil and natural gas the EU imports from outside the EU, every month since 2010, from Eurostat.' });
+  await page(`insights/${slug}`, `${BASE}/insights/${slug}`, { kind: 'insight', slug, title, imports: euImports });
+  const lines = ['product,month,partner,partner_name,volume,unit,extra_eu_total'];
+  for (const [key, unit] of [['crude', 'thousand_tonnes'], ['gas', 'million_m3']]) {
+    const p = euImports[key], codes = Object.keys(p.rows[0]).filter((k) => /^[A-Z]{2}$/.test(k));
+    for (const r of p.rows) for (const c of codes) lines.push([key, r.month, c, `"${p.names[c] ?? c}"`, r[c], unit, r.extra].join(','));
+  }
+  await writeFile(join(out, `downloads/${slug}.csv.gz`), gzipSync(lines.join('\n') + '\n'));
+}
 if (INSIGHTS.length) await page('insights', `${BASE}/insights`, { kind: 'insights', insights: INSIGHTS });
 await page('about', `${BASE}/about`, { kind: 'about', counts: { series: manifest.series, rows: manifest.rows, states: states.length } });
 // The newest insight, announced in a banner under the navigation on every other page until the date given. Decided
 // here at build time, so the prerendered page and the browser agree. The banner has its own text, about 50
 // characters with the number first, so it fits a phone in one or two lines; the page keeps the full title.
 const ANNOUNCE = {
-  slug: 'energy-inflation-2026',
-  until: '2026-12-31',
-  text: 'Prices fell 0.1% in November, rose 0.3% without energy',
+  slug: 'eu-oil-gas-imports',
+  until: '2027-01-11',
+  text: '1% of EU crude imports now come from Russia',
 };
 const announced = INSIGHTS.find((i) => i.slug === ANNOUNCE.slug);
 if (announced && ANNOUNCE.text && new Date().toISOString().slice(0, 10) <= ANNOUNCE.until) common.announce = { key: `insights/${announced.slug}`, href: announced.href ?? `${BASE}/insights/${announced.slug}`, title: ANNOUNCE.text };

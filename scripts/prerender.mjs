@@ -117,6 +117,13 @@ function seo(page, path) {
       : `Monthly US exports by Census product category since ${monthLabel(`${g.rows[0].month}-01`)}. ${g.led.length ? `Gold led in ${g.led.length} of the last 12 months. ` : ''}In ${monthLabel(`${l.month}-01`)}: gold ${b(l.gold)}, crude oil ${b(l.crude)}, pharmaceuticals ${b(l.pharma)}.`;
     crumbs.push({ name: 'Insights', url: `${SITE}/energy-prices/insights` }, { name: 'Gold exports', url: canonical });
     ld = [dataset(`US exports of gold, crude oil, pharmaceuticals and aircraft engines, monthly since ${g.rows[0].month.slice(0, 4)}`, description, { temporalCoverage: `${g.rows[0].month}/${l.month}`, isBasedOn: ['https://www.census.gov/foreign-trade/Press-Release/current_press_release/index.html'], distribution: [{ '@type': 'DataDownload', encodingFormat: 'text/csv', contentUrl: `${absolute(dataPath)}/downloads/gold-top-export.csv.gz` }] })];
+  } else if (page.kind === 'insight' && page.slug === 'eu-oil-gas-imports') {
+    const { crude, gas } = page.imports, c = crude.rows.at(-1).share, g = gas.rows.at(-1).share, p = (v) => `${Math.round(v)}%`;
+    const c21 = crude.rows.find((r) => r.month === '2021-12').share;
+    title = `${page.title}: EU Crude Oil and Gas Imports by Country`;
+    description = `Each country's share of the crude oil and gas the EU imports from outside the EU, monthly from Eurostat. Russia's share of crude went from ${p(c21.RU)} in 2021 to ${p(c.RU)} in the 12 months to ${monthLabel(`${crude.latest}-01`)}; the US ${p(c.US)}, Norway ${p(c.NO)}. Gas: Norway ${p(g.NO)}, the US ${p(g.US)}, Russia ${p(g.RU)}.`;
+    crumbs.push({ name: 'Insights', url: `${SITE}/energy-prices/insights` }, { name: 'EU oil and gas imports', url: canonical });
+    ld = [dataset('EU imports of crude oil and natural gas by country of origin, monthly', description, { temporalCoverage: `${crude.rows[0].month}/${gas.latest > crude.latest ? gas.latest : crude.latest}`, isBasedOn: ['https://ec.europa.eu/eurostat/databrowser/view/nrg_ti_oilm/default/table', 'https://ec.europa.eu/eurostat/databrowser/view/nrg_ti_gasm/default/table'], distribution: [{ '@type': 'DataDownload', encodingFormat: 'text/csv', contentUrl: `${absolute(dataPath)}/downloads/eu-oil-gas-imports.csv.gz` }] })];
   } else if (page.kind === 'insight' && page.slug === 'data-center-grid-costs') {
     const g = page.grid, a = g.all, pc = (v) => `${Math.round(v)}%`;
     // Its home is the US Datacenter Tracker; this copy names that page as canonical and stays out of the sitemap.

@@ -100,6 +100,15 @@ if (gold) {
     rows: [['Gold', t.gold, ORANGE, true], ['Crude oil', t.crude, BLUE], ['Pharmaceuticals', t.pharma, TEAL], ['Aircraft engines', t.engines, GREY]].map(([label, value, colour, strong]) => ({ label, value, text: b(value), colour, strong })),
   });
 }
+const eu = load('eu-oil-gas-imports');
+if (eu) {
+  const c = eu.imports.crude.rows.at(-1).share;
+  images.push({
+    out: join(data, 'og-eu-oil-gas-imports.png'), title: eu.title, source: 'Eurostat',
+    key: `Share of EU crude oil imports from outside the EU, 12 months to ${month(eu.imports.crude.latest)}.`,
+    rows: [['United States', c.US, BLUE], ['Norway', c.NO, TEAL], ['Kazakhstan', c.KZ, GREY], ['Russia', c.RU, ORANGE, true]].map(([label, value, colour, strong]) => ({ label, value, text: `${Math.round(value)}%`, colour, strong })),
+  });
+}
 const fuel = load('fuel-minutes-of-work');
 if (fuel) {
   const l = fuel.work.latest;
