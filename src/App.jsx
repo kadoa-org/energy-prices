@@ -775,17 +775,18 @@ function ImportShares({ product, codes, what, names = {} }) {
   />;
 }
 // Suppliers' shares of crude imports from outside the EU over the latest 12 months, as horizontal bars: the ten
-// largest, Russia when it is not among them, and the rest together, so the line chart's four read as a selection.
+// largest and Russia when it is not among them, so the line chart's four read as a selection. The rest is a note under
+// the bars, not a bar: summed, it would look like one large supplier.
 function SupplierBars({ product }) {
   const top = product.top.map((t) => ({ ...t, name: IMPORT_NAMES[t.code] ?? product.names[t.code] ?? t.code }));
   const ru = top.some((t) => t.code === 'RU') ? [] : [{ code: 'RU', name: 'Russia', share: product.rows.at(-1).share.RU }];
-  const rest = { code: 'rest', name: 'All other suppliers', share: Math.max(0, 100 - [...top, ...ru].reduce((a, t) => a + t.share, 0)) };
-  const rows = [...top, ...ru, rest];
+  const rows = [...top, ...ru];
+  const rest = Math.max(0, 100 - rows.reduce((a, t) => a + t.share, 0));
   const max = Math.max(...rows.map((r) => r.share));
   return (
-    <div role="img" aria-label={rows.map((r) => `${r.name} ${share(r.share)}`).join(', ')}>
+    <div role="img" aria-label={`${rows.map((r) => `${r.name} ${share(r.share)}`).join(', ')}; smaller suppliers ${share(rest)}`}>
       {rows.map((r) => (
-        <div key={r.code} aria-hidden="true" style={{ display: 'grid', gridTemplateColumns: 'minmax(7.5em, 11em) 1fr', alignItems: 'center', gap: 12, margin: r.code === 'rest' ? '14px 0 0' : '0 0 6px' }}>
+        <div key={r.code} aria-hidden="true" style={{ display: 'grid', gridTemplateColumns: 'minmax(7.5em, 11em) 1fr', alignItems: 'center', gap: 12, margin: '0 0 6px' }}>
           <span style={{ fontWeight: IMPORT_COLOURS[r.code] ? 700 : 400 }}>{r.name}</span>
           <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
             <span style={{ display: 'inline-block', height: 18, width: `${(r.share / max) * 85}%`, background: IMPORT_COLOURS[r.code] ?? '#b1b4b6' }} />
@@ -793,6 +794,7 @@ function SupplierBars({ product }) {
           </span>
         </div>
       ))}
+      <p aria-hidden="true" className="chart-note" style={{ marginTop: 12 }}>The other {share(rest)} came from smaller suppliers.</p>
     </div>
   );
 }
