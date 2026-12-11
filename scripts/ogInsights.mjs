@@ -41,6 +41,16 @@ if (world) {
     ],
   });
 }
+const cpi = load('energy-inflation-2026');
+if (cpi) {
+  // November with and without energy, and the gasoline fall behind the gap.
+  const nov = cpi.cpi.rows.find((r) => r.month === '2026-11'), signed = (v) => `${v < 0 ? '−' : '+'}${Math.abs(v).toFixed(1)}%`;
+  images.push({
+    out: join(data, 'og-energy-inflation-2026.png'), title: cpi.title, source: 'BLS consumer price index',
+    key: 'Change in US consumer prices in November 2026, seasonally adjusted.',
+    figures: [['All prices', nov.all, BLUE], ['Without energy', nov.less, '#6f777b'], ['Gasoline', nov.gasoline, ORANGE]].map(([label, v, colour]) => ({ value: signed(v), label, colour })),
+  });
+}
 const co2 = load('fossil-co2-2026');
 if (co2) {
   // The projected fall against the two biggest recent ones.

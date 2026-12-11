@@ -908,6 +908,32 @@ const gridCosts = (() => {
   ];
   await writeFile(join(out, `downloads/${slug}.csv.gz`), gzipSync(lines.join('\n') + '\n'));
 }
+{
+  // Monthly inflation with and without energy since the war with Iran began on 28 February 2026. Fixed at the
+  // November 2026 CPI (released 10 December), the release the page's text describes, and the EIA pump price week
+  // after it. Monthly changes are seasonally adjusted, as BLS headlines them; the 12-month changes are not.
+  const slug = 'energy-inflation-2026', END = '2026-11', WEEK = '2026-12-07';
+  const monthly = (id) => new Map(series(id).map(([d, v]) => [d.slice(0, 7), v]));
+  const sa = { all: 'SA0', less: 'SA0LE', energy: 'SA0E', gasoline: 'SETB01' };
+  const idx = Object.fromEntries(Object.entries(sa).map(([k, code]) => [k, monthly(`bls-cpi:CUSR0000${code}`)]));
+  const prior = (m) => addMonths(`${m}-01`, -1).slice(0, 7);
+  const change = (map, m, before) => round((map.get(m) / map.get(before) - 1) * 100, 4);
+  const rows = [];
+  for (let m = '2026-01'; m <= END; m = addMonths(`${m}-01`, 1).slice(0, 7)) rows.push({ month: m, ...Object.fromEntries(Object.keys(sa).map((k) => [k, change(idx[k], m, prior(m))])) });
+  if (rows.some((r) => Object.values(r).some((v) => v == null || Number.isNaN(v)))) throw new Error('energy-inflation-2026: a CPI month is missing');
+  const yearAgo = addMonths(`${END}-01`, -12).slice(0, 7), nsa = (code) => monthly(`bls-cpi:CUUR0000${code}`);
+  const year = { all: change(nsa('SA0'), END, yearAgo), less: change(nsa('SA0LE'), END, yearAgo) };
+  const gas = series('eia-pet:EMM_EPMR_PTE_NUS_DPG.W').filter(([d]) => d >= `${END}-01` && d <= WEEK);
+  const pump = { from: gas[0], to: gas.at(-1) };
+  const title = 'US prices fell 0.1% in November, and rose 0.3% without energy';
+  // The title is written, not computed; this stops a revised index from leaving it wrong.
+  const last = rows.at(-1);
+  if (last.all.toFixed(1) !== '-0.1' || last.less.toFixed(1) !== '0.3') throw new Error(`energy-inflation-2026: title no longer matches the data (${last.all}, ${last.less})`);
+  INSIGHTS.unshift({ slug, title, summary: 'Monthly change in US consumer prices with and without energy in 2026, since the war with Iran sent gasoline up 21% in March.' });
+  await page(`insights/${slug}`, `${BASE}/insights/${slug}`, { kind: 'insight', slug, title, cpi: { rows, year, pump, end: END } });
+  const csv = ['month,all_items_pct,all_items_less_energy_pct,energy_pct,gasoline_pct', ...rows.map((r) => [r.month, r.all, r.less, r.energy, r.gasoline].join(','))].join('\n') + '\n';
+  await writeFile(join(out, `downloads/${slug}.csv.gz`), gzipSync(csv));
+}
 if (INSIGHTS.length) await page('insights', `${BASE}/insights`, { kind: 'insights', insights: INSIGHTS });
 await page('about', `${BASE}/about`, { kind: 'about', counts: { series: manifest.series, rows: manifest.rows, states: states.length } });
 // The newest insight, announced in a banner under the navigation on every other page until the date given. Decided

@@ -133,6 +133,12 @@ function seo(page, path) {
     description = `Solar supplied an estimated ${pc(now[idx('solar')] / total(now))} of world useful energy in ${p.estimateYear} and fossil fuels ${pc(fossil(now))}. In ${['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'][u.scenarios.length] ?? u.scenarios.length} scenarios from the IEA, bp and Way et al., fossil fuels supply ${pc(Math.min(...ends))} to ${pc(Math.max(...ends))} in ${endYear}. Every source every year since ${first}.`;
     crumbs.push({ name: 'Insights', url: `${SITE}/energy-prices/insights` }, { name: 'World energy by source', url: canonical });
     ld = [dataset(`World useful energy by source, ${first} to ${p.estimateYear}, and scenarios to ${endYear}`, description, { temporalCoverage: `${first}/${endYear}`, isBasedOn: [p.owid, p.iea, p.bp, p.way, p.ember, p.gcb], distribution: [{ '@type': 'DataDownload', encodingFormat: 'text/csv', contentUrl: `${absolute(dataPath)}/downloads/world-energy-by-source.csv.gz` }] })];
+  } else if (page.kind === 'insight' && page.slug === 'energy-inflation-2026') {
+    const c = page.cpi, by = Object.fromEntries(c.rows.map((r) => [r.month, r])), nov = by['2026-11'], mar = by['2026-03'];
+    title = `${page.title}: Energy and the November 2026 CPI`;
+    description = `US consumer prices fell ${Math.abs(nov.all).toFixed(1)}% in November 2026 as gasoline dropped ${Math.abs(nov.gasoline).toFixed(1)}%, and rose ${nov.less.toFixed(1)}% without energy. In March, after the war with Iran began, gasoline rose ${mar.gasoline.toFixed(0)}%. Monthly BLS CPI data for 2026.`;
+    crumbs.push({ name: 'Insights', url: `${SITE}/energy-prices/insights` }, { name: 'Energy and inflation in 2026', url: canonical });
+    ld = [dataset('US consumer price changes with and without energy, monthly, 2026', description, { temporalCoverage: `${c.rows[0].month}/${c.end}`, isBasedOn: ['https://www.bls.gov/cpi/', 'https://www.eia.gov/petroleum/gasdiesel/'], distribution: [{ '@type': 'DataDownload', encodingFormat: 'text/csv', contentUrl: `${absolute(dataPath)}/downloads/energy-inflation-2026.csv.gz` }] })];
   } else if (page.kind === 'insight' && page.slug === 'fossil-co2-2026') {
     const c = page.co2, rows = c.rows, now = rows.at(-1), prev = rows.at(-2), by = Object.fromEntries(rows.map(([y, , v]) => [y, v]));
     const fuel = (name) => c.fuels.find((f) => f.name === name).change;

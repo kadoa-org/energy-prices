@@ -9,6 +9,7 @@ import OilShocks from './OilShocks';
 import Co2Changes, { Co2Ranges } from './Co2Changes';
 import EnergyStream, { FOSSIL, ScenarioExplorer, SOURCES, pct, spell, toRecords, total as sumOf } from './WorldEnergy';
 import FuelWork from './FuelWork';
+import EnergyCpi, { ALL as CPI_ALL, signed } from './EnergyCpi';
 import PriceSpread from './PriceSpread';
 import GapDots from './GapDots';
 import PriceGaps from './PriceGaps';
@@ -758,6 +759,45 @@ function GoldExportsInsight({ page }) {
     </section>
   </>;
 }
+// The November 2026 CPI, written up when it came out: what energy did to inflation in the month, and since the war.
+function EnergyInflationInsight({ page }) {
+  const c = page.cpi, rows = c.rows, by = Object.fromEntries(rows.map((r) => [r.month, r])), nov = by['2026-11'], mar = by['2026-03'];
+  const pc = (v) => `${Math.abs(v).toFixed(1)}%`;
+  const table = [...rows].reverse();
+  const columns = [
+    { key: 'month', header: 'Month', render: (r) => monthLabel(`${r.month}-01`) },
+    { key: 'all', header: 'All prices', align: 'right', render: (r) => signed(r.all) },
+    { key: 'less', header: 'Without energy', align: 'right', render: (r) => signed(r.less) },
+    { key: 'energy', header: 'Energy', align: 'right', render: (r) => signed(r.energy) },
+    { key: 'gasoline', header: 'Gasoline', align: 'right', render: (r) => signed(r.gasoline) },
+  ];
+  return <>
+    <div className="title-block"><h1 className="dk-h1">{page.title}</h1>
+      <p className="lede">Consumer prices fell {pc(nov.all)} in November, the first fall since June. Gasoline did most of it, dropping {pc(nov.gasoline)} in a month. Without energy, prices rose {pc(nov.less)}, much as they have all year.</p>
+      <p className="lede">Energy has set the direction since the US and Israel went to war with Iran on 28 February. In March, gasoline jumped {Math.round(mar.gasoline)}%, and <strong style={{ color: CPI_ALL }}>all prices</strong> rose {pc(mar.all)} against {pc(mar.less)} <strong style={{ color: '#505a5f' }}>without energy</strong>.</p>
+    </div>
+    <ChartCard
+      id="energy-cpi-title"
+      title="Monthly change in US consumer prices, 2026"
+      description="All prices and prices without energy, seasonally adjusted."
+      tabs={[
+        { label: 'Chart', content: <EnergyCpi rows={rows} /> },
+        { label: 'Tabular data', short: 'Tabular', content: <DataTable rows={table} columns={columns} rowKey={(r) => r.month} /> },
+        { label: 'Download', content: <><p className="download-intro">Monthly change in all prices, prices without energy, energy and gasoline, January to November 2026, as a gzipped CSV.</p><Download file="energy-inflation-2026.csv.gz" common={page.common} /></> },
+      ]}
+      footer={<p className="chart-note">Source: <a href="https://www.bls.gov/cpi/" target="_blank" rel="noreferrer">BLS consumer price index</a>.</p>}
+    />
+    <p className="insight-after">Over the year to November, prices rose {c.year.all.toFixed(1)}%, or {c.year.less.toFixed(1)}% without energy. Pump prices kept falling into December: regular gas averaged {perGallon(c.pump.to[1])} a gallon in the week of {Number(c.pump.to[0].slice(8, 10))} December, down from {perGallon(c.pump.from[1])} in the first week of November.</p>
+    <section className="insight-notes">
+      <SectionHeading>About the data</SectionHeading>
+      <ul>
+        <li>Prices are the BLS consumer price index for all urban consumers (CPI-U). Monthly changes are seasonally adjusted; the yearly ones are not.</li>
+        <li>&quot;Without energy&quot; is the BLS index of all items less energy. Energy covers gasoline and other motor fuel, fuel oil, electricity and piped gas.</li>
+        <li>Pump prices are EIA&apos;s weekly US averages for regular gas, including taxes. The full weekly history is on the <a href={`${BASE}/fuel/gasoline`}>gas prices</a> page.</li>
+      </ul>
+    </section>
+  </>;
+}
 function FuelWorkInsight({ page }) {
   const w = page.work, l = w.latest;
   const rows = [...w.rows].reverse();
@@ -1361,7 +1401,7 @@ function WorldEnergyInsight({ page }) {
   </>;
 }
 
-const INSIGHT_VIEWS = { 'world-energy-by-source': WorldEnergyInsight, 'fossil-co2-2026': FossilCo2Insight, 'data-center-grid-costs': DataCenterGridInsight, 'car-fuel-costs': CarFuelInsight, 'pjm-power-prices': PjmPricesInsight, 'investor-owned-utilities': UtilityOwnershipInsight, 'gold-top-export': GoldExportsInsight, 'fuel-minutes-of-work': FuelWorkInsight };
+const INSIGHT_VIEWS = { 'energy-inflation-2026': EnergyInflationInsight, 'world-energy-by-source': WorldEnergyInsight, 'fossil-co2-2026': FossilCo2Insight, 'data-center-grid-costs': DataCenterGridInsight, 'car-fuel-costs': CarFuelInsight, 'pjm-power-prices': PjmPricesInsight, 'investor-owned-utilities': UtilityOwnershipInsight, 'gold-top-export': GoldExportsInsight, 'fuel-minutes-of-work': FuelWorkInsight };
 function Insight({ page }) {
   const View = INSIGHT_VIEWS[page.slug];
   return <View page={page} />;
