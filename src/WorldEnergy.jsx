@@ -18,7 +18,8 @@ export const SOURCES = [
   { key: 'gas', name: 'Gas', fill: '#b5b5b5' },
   { key: 'biomass', name: 'Traditional biomass', fill: '#e8d39a' },
   { key: 'nuclear', name: 'Nuclear', fill: '#6a51a3', dark: true },
-  { key: 'renewables', name: 'Hydro and other renewables', short: 'Hydro and other', fill: '#009E73', dark: true },
+  { key: 'hydro', name: 'Hydro', fill: '#009E73', dark: true },
+  { key: 'bioenergy', name: 'Bioenergy and other renewables', short: 'Bioenergy and other', fill: '#D55E00' },
   { key: 'wind', name: 'Wind', fill: '#56B4E9' },
   { key: 'solar', name: 'Solar', fill: '#E69F00' },
 ];
@@ -167,7 +168,7 @@ export default function EnergyStream({ rows, keys, labels = [], band, kindOf = (
 // History plus one scenario at a time: buttons pick the scenario and the scenario years slide to the new values.
 const SCENARIO_FROM = 2000, TWEEN_MS = 450;
 const SCENARIO_LABELS = [
-  { key: 'solar', year: 2046 }, { key: 'wind', year: 2046 }, { key: 'renewables', year: 2046 }, { key: 'nuclear', year: 2046 },
+  { key: 'solar', year: 2046 }, { key: 'wind', year: 2046 }, { key: 'hydro', year: 2046 }, { key: 'bioenergy', year: 2046 }, { key: 'nuclear', year: 2046 },
   { key: 'gas', year: 2046 }, { key: 'oil', year: 2046 }, { key: 'coal', year: 2046 },
   { key: 'gas', year: 2012 }, { key: 'oil', year: 2012 }, { key: 'coal', year: 2012 },
 ];

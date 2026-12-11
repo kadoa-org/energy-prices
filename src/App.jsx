@@ -1337,7 +1337,7 @@ function FossilCo2Insight({ page }) {
 const HISTORY_LABELS = [
   { key: 'gas', year: 2012 }, { key: 'oil', year: 2012 }, { key: 'coal', year: 2012 },
   { key: 'coal', year: 1925, side: 'left' }, { key: 'biomass', year: 1905, side: 'right' },
-  { key: 'renewables', year: 1965, side: 'right' }, { key: 'nuclear', year: 1985, side: 'right' },
+  { key: 'hydro', year: 1965, side: 'right' }, { key: 'nuclear', year: 1985, side: 'right' },
   { key: 'wind', year: 2015, side: 'right' }, { key: 'solar', year: 2024, side: 'right' },
 ];
 function WorldEnergyInsight({ page }) {
@@ -1362,6 +1362,7 @@ function WorldEnergyInsight({ page }) {
     { key: 'solar', header: `Solar, ${endYear}`, align: 'right', render: (s) => pct(share(s.end, 'solar')) },
     { key: 'wind', header: `Wind, ${endYear}`, align: 'right', render: (s) => pct(share(s.end, 'wind')) },
     { key: 'nuclear', header: `Nuclear, ${endYear}`, align: 'right', render: (s) => pct(share(s.end, 'nuclear')) },
+    { key: 'hydro', header: `Hydro, ${endYear}`, align: 'right', render: (s) => pct(share(s.end, 'hydro')) },
     { key: 'total', header: `Total, ${endYear}, TWh`, align: 'right', render: (s) => number(sumOf(s.end, keys)) },
   ];
   return <>
@@ -1393,7 +1394,7 @@ function WorldEnergyInsight({ page }) {
         <li>Useful energy is what is left after waste heat: electricity counts 90% of generation, coal and gas burnt directly about half, oil under a third and traditional biomass a quarter. On this measure electricity weighs more than in primary energy, so solar&apos;s share is higher than the usual primary-energy figure.</li>
         <li>{p.estimateYear} is an estimate: {p.lastActual} grown by world power generation by source from January to {new Date(`${p.electricityThrough}-01`).toLocaleString('en-US', { month: 'long' })} against the same months a year earlier (<a href={p.ember} target="_blank" rel="noreferrer">Ember</a>), and the projected change in coal, oil and gas use (<a href={p.gcb} target="_blank" rel="noreferrer">Global Carbon Budget</a>).</li>
         <li>The scenarios come from <a href={p.iea} target="_blank" rel="noreferrer">IEA World Energy Outlook 2026</a>, <a href={p.bp} target="_blank" rel="noreferrer">bp Energy Outlook 2025</a> and <a href={p.way} target="_blank" rel="noreferrer">Way et al. (2022)</a>. Each is converted with the same factors as the history and joins the {p.estimateYear} estimate in a straight line by {p.blendEnd}; published years are joined in straight lines.</li>
-        <li>Hydrogen and other fuels made from power or fuel carry energy rather than produce it, so their useful energy is counted under what made them, and the power or fuel used to make them is not counted twice.</li>
+        <li>Hydrogen and other fuels made from power or fuel carry energy rather than produce it, so their useful energy is counted under what made them, and the power or fuel used to make them is not counted twice. In the Way et al. scenarios we credit these fuels to nuclear, wind and solar in proportion to their power, not to hydro or bioenergy, which rivers and land limit.</li>
         <li>The scenarios model costs, policies and demand; Way et al. and the IEA include batteries and hydrogen for backup power. None models the supply of materials such as copper and lithium.</li>
         <li>Figures before 1965 come from decade estimates, joined in straight lines between them. History: <a href={p.owid} target="_blank" rel="noreferrer">Our World in Data</a> (Vaclav Smil, Energy Institute and Ember data).</li>
       </ul>

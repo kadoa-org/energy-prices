@@ -898,7 +898,7 @@ const gridCosts = (() => {
   const slug = 'world-energy-by-source';
   const words = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];
   const title = `World energy mix since 1880, and ${words[USEFUL_SCENARIOS.length] ?? USEFUL_SCENARIOS.length} scenarios to ${USEFUL_SCENARIOS[0].rows.at(-1)[0]}`;
-  INSIGHTS.unshift({ slug, title, summary: `Useful energy from coal, oil, gas, nuclear, renewables, wind and solar every year since ${USEFUL_HISTORY[0][0]}, and ${USEFUL_SCENARIOS.length} scenarios from the IEA, bp and Way et al. to ${USEFUL_SCENARIOS[0].rows.at(-1)[0]}.` });
+  INSIGHTS.unshift({ slug, title, summary: `Useful energy from coal, oil, gas, nuclear, hydro, bioenergy, wind and solar every year since ${USEFUL_HISTORY[0][0]}, and ${USEFUL_SCENARIOS.length} scenarios from the IEA, bp and Way et al. to ${USEFUL_SCENARIOS[0].rows.at(-1)[0]}.` });
   await page(`insights/${slug}`, `${BASE}/insights/${slug}`, { kind: 'insight', slug, title, useful: { study: USEFUL_STUDY, keys: USEFUL_KEYS, history: USEFUL_HISTORY, scenarios: USEFUL_SCENARIOS } });
   const kind = (y) => (y === USEFUL_STUDY.estimateYear ? 'estimate' : 'actual');
   const lines = [
