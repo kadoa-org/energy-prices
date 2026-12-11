@@ -510,6 +510,8 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,su
 .scenarios__track input:focus-visible{outline:none}
 .scenarios__track input:focus-visible::-webkit-slider-thumb{box-shadow:0 0 0 1px #0b0c0c,0 0 0 5px #ffdd00}
 .scenarios__track input:focus-visible::-moz-range-thumb{box-shadow:0 0 0 1px #0b0c0c,0 0 0 5px #ffdd00}
-.scenarios__ends{display:flex;justify-content:space-between;margin:2px 54px 0;font-size:16px;color:#505a5f;white-space:nowrap}
+.scenarios__ends{display:flex;justify-content:space-between;gap:12px;margin:2px 54px 0;font-size:16px;color:#505a5f}
+.scenarios__ends span:last-child{text-align:right}
+@media (max-width:480px){.scenarios__ends{margin:2px 0 0}}
 .scenarios__note{font-size:16px;margin:0 0 16px;max-width:70ch}.scenarios__name{display:block;font-size:19px;margin:0 0 2px}
 .stream__tip-total td{border-top:1px solid #b1b4b6;padding-top:4px;font-weight:700}

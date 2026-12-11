@@ -210,9 +210,9 @@ export function ScenarioExplorer({ history, scenarios, keys, study, initial }) {
             aria-valuetext={`${scenario.publisher} ${scenario.name}, ${at + 1} of ${scenarios.length}`} onChange={(e) => setId(scenarios[Number(e.target.value)].id)} />
           <div className="scenarios__ticks" aria-hidden="true">{scenarios.map((s, i) => <i key={s.id} className={i === at ? 'is-on' : undefined} />)}</div>
         </div>
-        <button type="button" className="scenarios__step" aria-label="Next scenario, less fossil fuel" disabled={at === scenarios.length - 1} onClick={() => setId(scenarios[at + 1].id)}>›</button>
+        <button type="button" className="scenarios__step" aria-label="Next scenario, more clean energy" disabled={at === scenarios.length - 1} onClick={() => setId(scenarios[at + 1].id)}>›</button>
       </div>
-      <div className="scenarios__ends" aria-hidden="true"><span>More fossil fuel</span><span>Less</span></div>
+      <div className="scenarios__ends" aria-hidden="true"><span>More fossil fuel</span><span>More clean energy</span></div>
     </div>
     <p className="scenarios__note" aria-live="polite"><b className="scenarios__name">{scenario.publisher} {scenario.name}</b>{scenario.note} Fossil fuels supply {pct(fossil)} of useful energy in {end[0]}, solar {pct(endRec.solar / endSum)}.</p>
     <EnergyStream rows={shown} keys={keys} labels={SCENARIO_LABELS} axisMax={125000} maxTotal={maxTotal} px={{ narrow: 8, wide: 10 }} tickStep={10}
