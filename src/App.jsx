@@ -774,27 +774,25 @@ function ImportShares({ product, codes, what, names = {} }) {
     label={`Share of EU ${what} imports from outside the EU in the 12 months to ${month(last.month)}: ${codes.map((c) => `${name(c)} ${share(last.share[c])}`).join(', ')}.`}
   />;
 }
-// Suppliers' shares of crude imports from outside the EU over the latest 12 months, as horizontal bars: the ten
-// largest and Russia when it is not among them, so the line chart's four read as a selection. The rest is a note under
-// the bars, not a bar: summed, it would look like one large supplier.
-function SupplierBars({ product }) {
-  const top = product.top.map((t) => ({ ...t, name: IMPORT_NAMES[t.code] ?? product.names[t.code] ?? t.code }));
-  const ru = top.some((t) => t.code === 'RU') ? [] : [{ code: 'RU', name: 'Russia', share: product.rows.at(-1).share.RU }];
-  const rows = [...top, ...ru];
-  const rest = Math.max(0, 100 - rows.reduce((a, t) => a + t.share, 0));
+// Every supplier's share of crude imports from outside the EU over the latest 12 months, as horizontal bars, largest
+// first, with what Eurostat does not attribute to a country last, so the bars add up to 100%. The line chart's four
+// suppliers keep their colours.
+function SupplierBars({ product, codes }) {
+  const rows = product.suppliers.map((t) => ({ ...t, name: t.code === 'unnamed' ? 'Not attributed to a country' : IMPORT_NAMES[t.code] ?? product.names[t.code] ?? t.code }));
+  const ordered = [...rows.filter((r) => r.code !== 'unnamed'), ...rows.filter((r) => r.code === 'unnamed')];
   const max = Math.max(...rows.map((r) => r.share));
+  const pct = (v) => (v < 0.1 ? '<0.1%' : share(v));
   return (
-    <div role="img" aria-label={`${rows.map((r) => `${r.name} ${share(r.share)}`).join(', ')}; smaller suppliers ${share(rest)}`}>
-      {rows.map((r) => (
-        <div key={r.code} aria-hidden="true" style={{ display: 'grid', gridTemplateColumns: 'minmax(7.5em, 11em) 1fr', alignItems: 'center', gap: 12, margin: '0 0 6px' }}>
-          <span style={{ fontWeight: IMPORT_COLOURS[r.code] ? 700 : 400 }}>{r.name}</span>
+    <div role="img" aria-label={ordered.map((r) => `${r.name} ${pct(r.share)}`).join(', ')}>
+      <ShowMore total={ordered.length} initial={20} step={100} noun="suppliers">{(n) => ordered.slice(0, n).map((r) => (
+        <div key={r.code} aria-hidden="true" style={{ display: 'grid', gridTemplateColumns: 'minmax(7.5em, 13em) 1fr', alignItems: 'center', gap: 12, margin: r.code === 'unnamed' ? '12px 0 6px' : '0 0 6px' }}>
+          <span style={{ fontWeight: codes.includes(r.code) ? 700 : 400 }}>{r.name}</span>
           <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <span style={{ display: 'inline-block', height: 18, width: `${(r.share / max) * 85}%`, background: IMPORT_COLOURS[r.code] ?? '#b1b4b6' }} />
-            <span style={{ fontVariantNumeric: 'tabular-nums' }}>{share(r.share)}</span>
+            <span style={{ display: 'inline-block', height: 18, width: `${(r.share / max) * 85}%`, minWidth: 1, background: codes.includes(r.code) ? IMPORT_COLOURS[r.code] : '#b1b4b6' }} />
+            <span style={{ fontVariantNumeric: 'tabular-nums' }}>{pct(r.share)}</span>
           </span>
         </div>
-      ))}
-      <p aria-hidden="true" className="chart-note" style={{ marginTop: 12 }}>The other {share(rest)} came from smaller suppliers.</p>
+      ))}</ShowMore>
     </div>
   );
 }
@@ -827,9 +825,9 @@ function EuImportsInsight({ page }) {
     />
     <ChartCard
       id="eu-crude-suppliers"
-      title={`Largest crude oil suppliers, 12 months to ${month(crude.latest)}`}
-      description={`The line chart shows four suppliers; together they were ${share(['RU', 'US', 'NO', 'KZ'].reduce((a, c) => a + cNow[c], 0))} of crude imports from outside the EU.`}
-      tabs={[{ label: 'Share of imports', short: 'Share', content: <SupplierBars product={crude} /> }]}
+      title={`Crude oil suppliers, 12 months to ${month(crude.latest)}`}
+      description={`Every supplier outside the EU; the shares add up to 100%. The four in the line chart were ${share(['RU', 'US', 'NO', 'KZ'].reduce((a, c) => a + cNow[c], 0))} together.`}
+      tabs={[{ label: 'Share of imports', short: 'Share', content: <SupplierBars product={crude} codes={['RU', 'US', 'NO', 'KZ']} /> }]}
       footer={source('nrg_ti_oilm')}
     />
     <ChartCard
@@ -845,7 +843,7 @@ function EuImportsInsight({ page }) {
       <SectionHeading>About the data</SectionHeading>
       <ul>
         <li>Shares are of imports from outside the EU. Eurostat&apos;s EU total also counts gas passing between members, about a third of it, which is left out here.</li>
-        <li>*Gas from Ukraine and Belarus is counted as Russian and gas from Tunisia as Algerian: Eurostat names the country a pipeline enters the EU from, and those three pass gas through. Turkey, at {share(gas.top.find((t) => t.code === 'TR')?.share)}, passes both Russian and Azerbaijani gas and is left as reported.</li>
+        <li>*Gas from Ukraine and Belarus is counted as Russian and gas from Tunisia as Algerian: Eurostat names the country a pipeline enters the EU from, and those three pass gas through. Turkey, at {share(gas.suppliers.find((t) => t.code === 'TR')?.share)}, passes both Russian and Azerbaijani gas and is left as reported.</li>
         <li>Crude is counted by weight, gas by volume, pipeline and LNG together. Russia&apos;s gas share went from {share(g21.RU)} in 2021 to {share(gNow.RU)} in the 12 months to {month(gas.latest)}; the US&apos;s, all of it LNG, from {share(g21.US)} to {share(gNow.US)}.</li>
         <li>The Russian crude still arriving goes by pipeline to Hungary and Slovakia, which the EU&apos;s 2022 embargo on Russian oil by sea left out.</li>
         <li>Most of Kazakhstan&apos;s crude reaches Europe through a Russian pipeline to the Black Sea. Eurostat counts it as Kazakh.</li>

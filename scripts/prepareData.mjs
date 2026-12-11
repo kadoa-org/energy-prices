@@ -974,12 +974,14 @@ const euImports = (() => {
       if (i - from >= 36 || i === rows.length) { start = from; break; }
     }
     rows.splice(0, start);
-    // The largest suppliers over the latest 12 months, among every named country outside the EU, transit folded in.
+    // Every supplier over the latest 12 months, largest first: each named country outside the EU, transit folded in,
+    // and what Eurostat does not attribute to a country (its "other" groups and "not specified"), so the shares sum to 100.
     const folded = new Set(Object.entries(shown).flatMap(([k, cs]) => cs.filter((c) => c !== k)));
     const named = [...partners.keys()].filter((c) => /^[A-Z]{2}$/.test(c) && !EU_MEMBERS.has(c) && !folded.has(c));
     const last = rows.at(-1), w = months.slice(-12);
     const ranking = named.map((c) => ({ code: c, share: round((w.reduce((a, m) => a + at(c, m), 0) / w.reduce((a, m) => a + extra.get(m), 0)) * 100, 2) })).sort((a, b) => b.share - a.share);
-    return { rows, latest: last.month, top: ranking.slice(0, 10), names: Object.fromEntries(defs.filter((d) => d.source === 'eurostat-imports' && d.id.startsWith(`eurostat-imports:${key}.`)).map((d) => [d.id.split('.').pop(), d.name.replace(/^EU imports of .*? from /, '')])) };
+    const unnamed = round(100 - ranking.reduce((a, r) => a + r.share, 0), 2);
+    return { rows, latest: last.month, suppliers: [...ranking.filter((r) => r.share > 0), ...(unnamed > 0 ? [{ code: 'unnamed', share: unnamed }] : [])], names: Object.fromEntries(defs.filter((d) => d.source === 'eurostat-imports' && d.id.startsWith(`eurostat-imports:${key}.`)).map((d) => [d.id.split('.').pop(), d.name.replace(/^EU imports of .*? from /, '')])) };
   };
   const crude = product('crude', { RU: ['RU'], US: ['US'], NO: ['NO'], KZ: ['KZ'] });
   const gas = product('gas', { NO: ['NO'], RU: ['RU', 'UA', 'BY'], US: ['US'], DZ: ['DZ', 'TN'] });
