@@ -774,6 +774,28 @@ function ImportShares({ product, codes, what, names = {} }) {
     label={`Share of EU ${what} imports from outside the EU in the 12 months to ${month(last.month)}: ${codes.map((c) => `${name(c)} ${share(last.share[c])}`).join(', ')}.`}
   />;
 }
+// Suppliers' shares of crude imports from outside the EU over the latest 12 months, as horizontal bars: the ten
+// largest, Russia when it is not among them, and the rest together, so the line chart's four read as a selection.
+function SupplierBars({ product }) {
+  const top = product.top.map((t) => ({ ...t, name: IMPORT_NAMES[t.code] ?? product.names[t.code] ?? t.code }));
+  const ru = top.some((t) => t.code === 'RU') ? [] : [{ code: 'RU', name: 'Russia', share: product.rows.at(-1).share.RU }];
+  const rest = { code: 'rest', name: 'All other suppliers', share: Math.max(0, 100 - [...top, ...ru].reduce((a, t) => a + t.share, 0)) };
+  const rows = [...top, ...ru, rest];
+  const max = Math.max(...rows.map((r) => r.share));
+  return (
+    <div role="img" aria-label={rows.map((r) => `${r.name} ${share(r.share)}`).join(', ')}>
+      {rows.map((r) => (
+        <div key={r.code} aria-hidden="true" style={{ display: 'grid', gridTemplateColumns: 'minmax(7.5em, 11em) 1fr', alignItems: 'center', gap: 12, margin: r.code === 'rest' ? '14px 0 0' : '0 0 6px' }}>
+          <span style={{ fontWeight: IMPORT_COLOURS[r.code] ? 700 : 400 }}>{r.name}</span>
+          <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <span style={{ display: 'inline-block', height: 18, width: `${(r.share / max) * 85}%`, background: IMPORT_COLOURS[r.code] ?? '#b1b4b6' }} />
+            <span style={{ fontVariantNumeric: 'tabular-nums' }}>{share(r.share)}</span>
+          </span>
+        </div>
+      ))}
+    </div>
+  );
+}
 function EuImportsInsight({ page }) {
   const { crude, gas } = page.imports;
   const month = (m) => monthLabel(`${m}-01`);
@@ -799,6 +821,13 @@ function EuImportsInsight({ page }) {
         { label: 'Tabular data', short: 'Tabular', content: table(crude, ['RU', 'US', 'NO', 'KZ'], 'kt') },
         { label: 'Download', content: <><p className="download-intro">Every month since {month(crude.rows[0].month)} for crude oil and {month(gas.rows[0].month)} for gas: imports from Russia, the US, Norway, Kazakhstan and Algeria, and all imports from outside the EU, in thousand tonnes (crude) and million cubic metres (gas), as a gzipped CSV.</p><Download file="eu-oil-gas-imports.csv.gz" common={page.common} /></> },
       ]}
+      footer={source('nrg_ti_oilm')}
+    />
+    <ChartCard
+      id="eu-crude-suppliers"
+      title={`Largest crude oil suppliers, 12 months to ${month(crude.latest)}`}
+      description={`The line chart shows four suppliers; together they were ${share(['RU', 'US', 'NO', 'KZ'].reduce((a, c) => a + cNow[c], 0))} of crude imports from outside the EU.`}
+      tabs={[{ label: 'Share of imports', short: 'Share', content: <SupplierBars product={crude} /> }]}
       footer={source('nrg_ti_oilm')}
     />
     <ChartCard
