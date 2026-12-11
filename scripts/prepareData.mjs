@@ -940,9 +940,9 @@ await page('about', `${BASE}/about`, { kind: 'about', counts: { series: manifest
 // here at build time, so the prerendered page and the browser agree. The banner has its own text, about 50
 // characters with the number first, so it fits a phone in one or two lines; the page keeps the full title.
 const ANNOUNCE = {
-  slug: 'world-energy-by-source',
-  until: '2026-12-20',
-  text: 'World energy mix since 1880, and nine scenarios to 2050',
+  slug: 'energy-inflation-2026',
+  until: '2026-12-31',
+  text: 'Prices fell 0.1% in November, rose 0.3% without energy',
 };
 const announced = INSIGHTS.find((i) => i.slug === ANNOUNCE.slug);
 if (announced && ANNOUNCE.text && new Date().toISOString().slice(0, 10) <= ANNOUNCE.until) common.announce = { key: `insights/${announced.slug}`, href: announced.href ?? `${BASE}/insights/${announced.slug}`, title: ANNOUNCE.text };
