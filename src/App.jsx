@@ -818,7 +818,7 @@ function EuImportsInsight({ page }) {
         <li>Crude is counted by weight, gas by volume, pipeline and LNG together. Russia&apos;s gas share went from {share(g21.RU)} in 2021 to {share(gNow.RU)} in the 12 months to {month(gas.latest)}; the US&apos;s, all of it LNG, from {share(g21.US)} to {share(gNow.US)}.</li>
         <li>The Russian crude still arriving goes by pipeline to Hungary and Slovakia, which the EU&apos;s 2022 embargo on Russian oil by sea left out.</li>
         <li>Most of Kazakhstan&apos;s crude reaches Europe through a Russian pipeline to the Black Sea. Eurostat counts it as Kazakh.</li>
-        <li>Members don&apos;t name the origin of all their gas: {share(gNow.NSP)} in the latest 12 months. Eurostat has no EU figures by country for gas in 2019 and 2020 or for crude in December 2012, so the lines break there.</li>
+        <li>Members don&apos;t name the origin of all their gas: {share(gNow.NSP)} in the latest 12 months. Eurostat has no EU figures by country for gas in 2019 and 2020, so the gas line breaks there. Crude starts in December 2013, after a gap in Eurostat&apos;s figures.</li>
       </ul>
     </section>
   </>;
