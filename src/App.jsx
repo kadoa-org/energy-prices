@@ -774,19 +774,21 @@ function ImportShares({ product, codes, what, names = {} }) {
     label={`Share of EU ${what} imports from outside the EU in the 12 months to ${month(last.month)}: ${codes.map((c) => `${name(c)} ${share(last.share[c])}`).join(', ')}.`}
   />;
 }
-// Every supplier's share of crude imports from outside the EU over the latest 12 months, as horizontal bars, largest
-// first, with what Eurostat does not attribute to a country last, so the bars add up to 100%. The line chart's four
-// suppliers keep their colours. A country that only passes gas on gets a short note under its name, since Eurostat
-// names the country gas entered the EU from, not where it was produced.
+// Short forms of long supplier names, so each bar's label fits on one line.
+const SUPPLIER_NAMES = { CD: 'DR Congo' };
 // Gas suppliers that produce little or none of what they send on: the pipeline each sits on and whose gas it carries.
 const GAS_TRANSIT = {
-  AL: 'Azerbaijani gas, through the TAP pipeline',
-  TR: 'Russian and Azerbaijani gas passing through',
-  RS: 'Mostly Russian gas, through TurkStream',
-  CH: 'Gas passing between EU members',
+  AL: 'Albania passes on Azerbaijani gas through the TAP pipeline',
+  TR: 'Türkiye passes on Russian and Azerbaijani gas',
+  RS: 'Serbia passes on mostly Russian gas through TurkStream',
+  CH: 'Switzerland passes on gas between EU members',
 };
+// Every supplier's share of imports from outside the EU over the latest 12 months, as horizontal bars, largest first,
+// with what Eurostat does not attribute to a country last, so the bars add up to 100%. The line chart's suppliers keep
+// their colours. A country that only passes gas on is marked † and explained under the bars, since Eurostat names the
+// country gas entered the EU from, not where it was produced; that keeps every row one line high.
 function SupplierBars({ product, codes, names = {}, notes = {} }) {
-  const rows = product.suppliers.map((t) => ({ ...t, name: t.code === 'unnamed' ? 'Not attributed to a country' : names[t.code] ?? IMPORT_NAMES[t.code] ?? product.names[t.code] ?? t.code }));
+  const rows = product.suppliers.map((t) => ({ ...t, name: t.code === 'unnamed' ? 'Not attributed to a country' : (names[t.code] ?? IMPORT_NAMES[t.code] ?? SUPPLIER_NAMES[t.code] ?? product.names[t.code] ?? t.code) + (notes[t.code] ? '†' : '') }));
   const ordered = [...rows.filter((r) => r.code !== 'unnamed'), ...rows.filter((r) => r.code === 'unnamed')];
   const max = Math.max(...rows.map((r) => r.share));
   const pct = (v) => (v < 0.1 ? '<0.1%' : share(v));
@@ -794,13 +796,14 @@ function SupplierBars({ product, codes, names = {}, notes = {} }) {
     <div role="img" aria-label={ordered.map((r) => `${r.name} ${pct(r.share)}`).join(', ')}>
       <ShowMore total={ordered.length} initial={20} step={100} noun="suppliers">{(n) => ordered.slice(0, n).map((r) => (
         <div key={r.code} aria-hidden="true" style={{ display: 'grid', gridTemplateColumns: 'minmax(7.5em, 13em) 1fr', alignItems: 'center', gap: 12, margin: r.code === 'unnamed' ? '12px 0 6px' : '0 0 6px' }}>
-          <span style={{ fontWeight: codes.includes(r.code) ? 700 : 400, lineHeight: 1.25 }}>{r.name}{notes[r.code] && <span style={{ display: 'block', fontSize: 14, color: '#505a5f', fontWeight: 400 }}>{notes[r.code]}</span>}</span>
+          <span style={{ fontWeight: codes.includes(r.code) ? 700 : 400, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{r.name}</span>
           <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
             <span style={{ display: 'inline-block', height: 18, width: `${(r.share / max) * 85}%`, minWidth: 1, background: codes.includes(r.code) ? IMPORT_COLOURS[r.code] : '#b1b4b6' }} />
             <span style={{ fontVariantNumeric: 'tabular-nums' }}>{pct(r.share)}</span>
           </span>
         </div>
       ))}</ShowMore>
+      {Object.keys(notes).length > 0 && <p aria-hidden="true" style={{ margin: '12px 0 0', fontSize: 16, color: '#505a5f' }}>† Transit, not production. {Object.values(notes).join('. ')}.</p>}
     </div>
   );
 }
@@ -841,6 +844,7 @@ function EuImportsInsight({ page }) {
     <ChartCard
       id="eu-gas"
       title="Natural gas"
+      description="Eurostat has no EU gas figures by country for 2019 and 2020, so the lines break until 12 months of data are back, in December 2021."
       tabs={[
         { label: 'Share by country', short: 'Share', content: <ImportShares product={gas} codes={['NO', 'RU', 'US', 'DZ']} what="gas" names={{ RU: 'Russia*', DZ: 'Algeria*' }} /> },
         { label: 'Tabular data', short: 'Tabular', content: table(gas, ['NO', 'RU', 'US', 'DZ'], 'mcm') },
@@ -850,7 +854,7 @@ function EuImportsInsight({ page }) {
     <ChartCard
       id="eu-gas-suppliers"
       title={`Gas suppliers, 12 months to ${month(gas.latest)}`}
-      description="Every supplier outside the EU; the shares add up to 100%. Some countries only pass on gas produced elsewhere."
+      description="Every supplier outside the EU; the shares add up to 100%."
       tabs={[{ label: 'Share of imports', short: 'Share', content: <SupplierBars product={gas} codes={['NO', 'RU', 'US', 'DZ']} names={{ RU: 'Russia*', DZ: 'Algeria*' }} notes={GAS_TRANSIT} /> }]}
       footer={source('nrg_ti_gasm')}
     />
