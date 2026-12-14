@@ -1019,9 +1019,9 @@ await page('about', `${BASE}/about`, { kind: 'about', counts: { series: manifest
 // here at build time, so the prerendered page and the browser agree. The banner has its own text, about 50
 // characters with the number first, so it fits a phone in one or two lines; the page keeps the full title.
 const ANNOUNCE = {
-  slug: 'eu-oil-gas-imports',
-  until: '2027-01-11',
-  text: "Where the EU's oil and gas come from",
+  slug: 'nuclear-power-by-country',
+  until: '2027-01-14',
+  text: 'Nuclear power generation by country since 1990',
 };
 const announced = INSIGHTS.find((i) => i.slug === ANNOUNCE.slug);
 if (announced && ANNOUNCE.text && new Date().toISOString().slice(0, 10) <= ANNOUNCE.until) common.announce = { key: `insights/${announced.slug}`, href: announced.href ?? `${BASE}/insights/${announced.slug}`, title: ANNOUNCE.text };
