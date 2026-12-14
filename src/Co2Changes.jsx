@@ -69,27 +69,28 @@ export default function Co2Changes({ rows, projection }) {
 }
 
 // Projected change by region or fuel: a bar from zero for the central estimate and a whisker for the range, on one
-// shared scale so the two lists compare. Rows without a range get the bar alone.
-export function Co2Ranges({ rows, min = -4.5, max = 7.5 }) {
+// shared scale so the two lists compare. Rows without a range get the bar alone. format prints a value, tick an axis
+// label; fill colours a row's bar and value (falls blue, rises orange by default).
+export function Co2Ranges({ rows, min = -4.5, max = 7.5, step: tickStep, format = pct, tick = (v) => (v ? pct(v, 0) : '0%'), fill: fillOf = (r) => (r.change < 0 ? BLUE : ORANGE), nameWidth = 290, valueWidth = 64 }) {
   const [box, width] = useWidth(900);
   const narrow = width < 640;
   // Name, then the value in its own column, then the plot, so a long range never runs into a label.
   // On a phone the name and value share a line above the bar, and the bars take the full width.
-  const ROW = 34, NAME = narrow ? 0 : 290, VALUE = 64, top = narrow ? 22 : 0, rowH = narrow ? ROW + 20 : ROW;
+  const ROW = 34, NAME = narrow ? 0 : nameWidth, VALUE = valueWidth, top = narrow ? 22 : 0, rowH = narrow ? ROW + 20 : ROW;
   const H = rows.length * rowH + 28 + top;
   const left = narrow ? 12 : NAME + VALUE + 16;
   const x = (v) => left + ((v - min) / (max - min)) * (width - left - 8);
-  const step = narrow ? 4 : 2, ticks = []; for (let v = Math.ceil(min / step) * step; v <= max; v += step) ticks.push(v);
+  const step = tickStep ? (narrow ? tickStep * 2 : tickStep) : narrow ? 4 : 2, ticks = []; for (let v = Math.ceil(min / step) * step; v <= max; v += step) ticks.push(v);
   return <div ref={box} className="co2-changes">
-    <svg width={width} height={H} viewBox={`0 0 ${width} ${H}`} role="img" aria-label={rows.map((r) => `${r.name} ${pct(r.change)}`).join(', ')}>
-      {ticks.map((v) => <g key={v}><line x1={x(v)} x2={x(v)} y1={0} y2={H - 24} stroke={v ? GRID : AXIS} /><text x={x(v)} y={H - 6} textAnchor="middle" className="co2-changes__tick">{v ? pct(v, 0) : '0%'}</text></g>)}
+    <svg width={width} height={H} viewBox={`0 0 ${width} ${H}`} role="img" aria-label={rows.map((r) => `${r.name} ${format(r.change)}`).join(', ')}>
+      {ticks.map((v) => <g key={v}><line x1={x(v)} x2={x(v)} y1={0} y2={H - 24} stroke={v ? GRID : AXIS} /><text x={x(v)} y={H - 6} textAnchor="middle" className="co2-changes__tick">{tick(v)}</text></g>)}
       {rows.map((r, i) => {
-        const cy = i * rowH + top + ROW / 2 + (narrow ? 10 : 0), fill = r.change < 0 ? BLUE : ORANGE;
+        const cy = i * rowH + top + ROW / 2 + (narrow ? 10 : 0), fill = fillOf(r);
         const x0 = x(Math.min(r.change, 0)), x1 = x(Math.max(r.change, 0));
         return <g key={r.name}>
           {narrow
-            ? <text x={0} y={cy - 18} className="co2-changes__name">{SHORT_NAMES[r.name] ?? r.name} <tspan className="co2-changes__value" style={{ fill }}>{pct(r.change)}</tspan></text>
-            : <><text x={NAME} y={cy + 5} textAnchor="end" className="co2-changes__name">{r.name}</text><text x={NAME + VALUE + 8} y={cy + 5} textAnchor="end" className="co2-changes__value" style={{ fill }}>{pct(r.change)}</text></>}
+            ? <text x={0} y={cy - 18} className="co2-changes__name">{SHORT_NAMES[r.name] ?? r.name} <tspan className="co2-changes__value" style={{ fill }}>{format(r.change)}</tspan></text>
+            : <><text x={NAME} y={cy + 5} textAnchor="end" className="co2-changes__name">{r.name}</text><text x={NAME + VALUE + 8} y={cy + 5} textAnchor="end" className="co2-changes__value" style={{ fill }}>{format(r.change)}</text></>}
           <rect x={x0} y={cy - 9} width={Math.max(x1 - x0, 1)} height={18} fill={fill} />
           {r.low != null && <><line x1={x(r.low)} x2={x(r.high)} y1={cy} y2={cy} stroke={INK} strokeWidth={1.5} />{[r.low, r.high].map((v) => <line key={v} x1={x(v)} x2={x(v)} y1={cy - 6} y2={cy + 6} stroke={INK} strokeWidth={1.5} />)}</>}
         </g>;

@@ -35,7 +35,7 @@ const END_LABELS = {
     const labels = chart.data.datasets.map((d, i) => {
       const pts = chart.getDatasetMeta(i).data.filter((p) => Number.isFinite(p.y));
       const last = pts.at(-1);
-      return last && { text: d.label, colour: d.borderColor, y: last.y, x: last.x };
+      return last && { text: d.label, colour: d.labelColor ?? d.borderColor, y: last.y, x: last.x };
     }).filter(Boolean).sort((a, b) => a.y - b.y);
     for (let i = 1; i < labels.length; i++) if (labels[i].y - labels[i - 1].y < gap) labels[i].y = labels[i - 1].y + gap;
     ctx.save();
@@ -60,9 +60,9 @@ const END_LABELS = {
 const MONTH_ONLY = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const monthOf = (t) => { const d = new Date(t); return `${MONTH_ONLY[d.getUTCMonth()]} ${d.getUTCFullYear()}`; };
 
-// series: [{ label, points: [[iso, value]], compare?, colour? }]. format(v) prints a value in its unit; axis(v) the
+// series: [{ label, points: [[iso, value]], compare?, colour?, ink? }]; ink is the end label's colour when the line's is too light for text. format(v) prints a value in its unit; axis(v) the
 // ticks. `compact` is the card size used on index pages: shorter, no axis titles. `yearly` names a point by its year.
-export default function LineChart({ series, from, to, format, axis = format, yTitle, xTitle, monthly = false, yearly = false, gapDays = 21, label, compact = false }) {
+export default function LineChart({ series, from, to, format, axis = format, yTitle, xTitle, monthly = false, yearly = false, gapDays = 21, label, compact = false, zero = false }) {
   const canvas = useRef(null);
   const shown = series.map((s) => ({ ...s, points: s.points.filter(([d]) => (!from || d >= from) && (!to || d <= to)) })).filter((s) => s.points.length);
   useEffect(() => {
@@ -76,13 +76,16 @@ export default function LineChart({ series, from, to, format, axis = format, yTi
     // legend above the chart because the labels would squeeze the plot. Width is judged by the plugin on every
     // layout, because the chart often mounts before its card has its final width.
     const endLabels = !compact && shown.length > 1;
-    const y = scale(all.map((p) => p[1]), compact ? 3 : narrow ? 5 : 6);
+    // zero starts the axis at 0, for a total whose dips would look larger on a cropped axis.
+    const y = scale(zero ? [0, ...all.map((p) => p[1])] : all.map((p) => p[1]), compact ? 3 : narrow ? 5 : 6);
     const chart = new Chart(canvas.current, {
       type: 'line',
       data: {
         // The comparison is drawn first so the series of the page sits on top of it.
         datasets: [...shown].sort((a, b) => Number(!!b.compare) - Number(!!a.compare)).map((s) => ({
           label: s.label,
+          // A light line (amber) names itself in a darker shade of its colour, so the text keeps its contrast.
+          labelColor: s.ink,
           data: withGaps(s.points.map(([d, v]) => ({ x: Date.parse(d), y: v })), gapDays),
           parsing: false,
           borderColor: s.compare ? GREY : (s.colour ?? INK),

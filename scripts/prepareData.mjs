@@ -10,6 +10,7 @@ import { CAR_LISTS, CAR_SALES_PERIOD, MILES_A_YEAR, carCosts } from '../src/cars
 import { ENERGY_BURDEN, GRID_COSTS, GRID_COSTS_STUDY, PJM_ZONE_COSTS } from '../src/gridCosts.mjs';
 import { CO2_2026_FUELS, CO2_2026_REGIONS, CO2_ROWS, CO2_STUDY } from '../src/co2Emissions.mjs';
 import { USEFUL_HISTORY, USEFUL_KEYS, USEFUL_SCENARIOS, USEFUL_STUDY } from '../src/usefulEnergy.mjs';
+import { NUCLEAR_COUNTRIES, NUCLEAR_STUDY, NUCLEAR_WORLD } from '../src/nuclearPower.mjs';
 
 const root = resolve(import.meta.dirname, '..');
 // The dataset pipeline lives outside this repository; point ENERGY_DATASET_DIR at its folder (a local .env works).
@@ -990,14 +991,26 @@ const euImports = (() => {
 if (euImports) {
   const slug = 'eu-oil-gas-imports';
   const title = "Where the EU's oil and gas come from";
-  // Last in this file and first on the index: the newest insight.
-  INSIGHTS.unshift({ slug, title, summary: 'Each country\'s share of the crude oil and natural gas the EU imports from outside the EU, every month since 2010, from Eurostat.' });
+    INSIGHTS.unshift({ slug, title, summary: 'Each country\'s share of the crude oil and natural gas the EU imports from outside the EU, every month since 2010, from Eurostat.' });
   await page(`insights/${slug}`, `${BASE}/insights/${slug}`, { kind: 'insight', slug, title, imports: euImports });
   const lines = ['product,month,partner,partner_name,volume,unit,extra_eu_total'];
   for (const [key, unit] of [['crude', 'thousand_tonnes'], ['gas', 'million_m3']]) {
     const p = euImports[key], codes = Object.keys(p.rows[0]).filter((k) => /^[A-Z]{2}$/.test(k));
     for (const r of p.rows) for (const c of codes) lines.push([key, r.month, c, `"${p.names[c] ?? c}"`, r[c], unit, r.extra].join(','));
   }
+  await writeFile(join(out, `downloads/${slug}.csv.gz`), gzipSync(lines.join('\n') + '\n'));
+}
+{
+  // Nuclear power generation by country since 1990, from Ember with EIA's US figures before 2000: a fixed annual
+  // series in src/nuclearPower.mjs, not part of the energy export.
+  const slug = 'nuclear-power-by-country', BASE_YEAR = 2010, last = NUCLEAR_STUDY.last;
+  const title = `Nuclear power generation by country since ${NUCLEAR_STUDY.first}`;
+  // Last in this file and first on the index: the newest insight.
+  INSIGHTS.unshift({ slug, title, summary: `Nuclear power generation in every country with reactors, each year since ${NUCLEAR_STUDY.first}: who added and who cut since ${BASE_YEAR}, and nuclear's share of each country's electricity in ${last}.` });
+  await page(`insights/${slug}`, `${BASE}/insights/${slug}`, { kind: 'insight', slug, title, nuclear: { study: NUCLEAR_STUDY, base: BASE_YEAR, countries: NUCLEAR_COUNTRIES, world: NUCLEAR_WORLD } });
+  const lines = ['country,year,nuclear_generation_twh,share_of_generation_pct'];
+  for (const c of NUCLEAR_COUNTRIES) c.twh.forEach((v, i) => { if (v != null) lines.push([`"${c.name}"`, c.first + i, v, c.share[i] ?? ''].join(',')); });
+  for (const w of NUCLEAR_WORLD) lines.push(['World', w.year, w.twh, w.share].join(','));
   await writeFile(join(out, `downloads/${slug}.csv.gz`), gzipSync(lines.join('\n') + '\n'));
 }
 if (INSIGHTS.length) await page('insights', `${BASE}/insights`, { kind: 'insights', insights: INSIGHTS });

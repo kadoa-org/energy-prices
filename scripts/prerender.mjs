@@ -117,6 +117,13 @@ function seo(page, path) {
       : `Monthly US exports by Census product category since ${monthLabel(`${g.rows[0].month}-01`)}. ${g.led.length ? `Gold led in ${g.led.length} of the last 12 months. ` : ''}In ${monthLabel(`${l.month}-01`)}: gold ${b(l.gold)}, crude oil ${b(l.crude)}, pharmaceuticals ${b(l.pharma)}.`;
     crumbs.push({ name: 'Insights', url: `${SITE}/energy-prices/insights` }, { name: 'Gold exports', url: canonical });
     ld = [dataset(`US exports of gold, crude oil, pharmaceuticals and aircraft engines, monthly since ${g.rows[0].month.slice(0, 4)}`, description, { temporalCoverage: `${g.rows[0].month}/${l.month}`, isBasedOn: ['https://www.census.gov/foreign-trade/Press-Release/current_press_release/index.html'], distribution: [{ '@type': 'DataDownload', encodingFormat: 'text/csv', contentUrl: `${absolute(dataPath)}/downloads/gold-top-export.csv.gz` }] })];
+  } else if (page.kind === 'insight' && page.slug === 'nuclear-power-by-country') {
+    const n = page.nuclear, p = n.study, at = (name, y) => { const c = n.countries.find((r) => r.name === name); return c.twh[y - c.first]; };
+    const d = (name) => Math.round(at(name, p.last) - at(name, n.base));
+    title = page.title;
+    description = `Nuclear power generation by country since ${p.first}. From ${n.base} to ${p.last}, China added ${d('China')} TWh while Japan lost ${-d('Japan')} TWh and Germany ${-d('Germany')} TWh. Share of electricity from nuclear in every country, from Ember data.`;
+    crumbs.push({ name: 'Insights', url: `${SITE}/energy-prices/insights` }, { name: 'Nuclear power by country', url: canonical });
+    ld = [dataset(`Nuclear power generation by country, yearly since ${p.first}`, description, { temporalCoverage: `${p.first}/${p.last}`, isBasedOn: [p.emberPage, p.eiaPage], distribution: [{ '@type': 'DataDownload', encodingFormat: 'text/csv', contentUrl: `${absolute(dataPath)}/downloads/nuclear-power-by-country.csv.gz` }] })];
   } else if (page.kind === 'insight' && page.slug === 'eu-oil-gas-imports') {
     const { crude, gas } = page.imports, c = crude.rows.at(-1).share, g = gas.rows.at(-1).share, p = (v) => `${Math.round(v)}%`;
     const c21 = crude.rows.find((r) => r.month === '2021-12').share;

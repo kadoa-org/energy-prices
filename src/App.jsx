@@ -1514,7 +1514,90 @@ function WorldEnergyInsight({ page }) {
   </>;
 }
 
-const INSIGHT_VIEWS = { 'energy-inflation-2026': EnergyInflationInsight, 'world-energy-by-source': WorldEnergyInsight, 'fossil-co2-2026': FossilCo2Insight, 'data-center-grid-costs': DataCenterGridInsight, 'car-fuel-costs': CarFuelInsight, 'pjm-power-prices': PjmPricesInsight, 'investor-owned-utilities': UtilityOwnershipInsight, 'gold-top-export': GoldExportsInsight, 'eu-oil-gas-imports': EuImportsInsight, 'fuel-minutes-of-work': FuelWorkInsight };
+// Nuclear power by country. Five lines for the largest and most changed producers, the change since the base year for
+// every country with figures in both years, and nuclear's share of each country's electricity.
+const NUCLEAR_LINES = [
+  { name: 'United States', colour: '#154275' },
+  { name: 'China', colour: '#c84c04' },
+  { name: 'France', colour: '#28a197' },
+  // Amber keeps Japan apart from the others for colour-blind readers; its label uses a darker amber for contrast.
+  { name: 'Japan', colour: '#e69f00', ink: '#8a5d00' },
+  { name: 'Germany', colour: '#0b0c0c' },
+];
+function NuclearInsight({ page }) {
+  const n = page.nuclear, p = n.study, last = p.last, base = n.base;
+  const at = (c, y) => (y >= c.first && y <= c.last ? c.twh[y - c.first] : null);
+  const shareAt = (c, y) => (y >= c.first && y <= c.last ? c.share[y - c.first] : null);
+  const country = (name) => n.countries.find((c) => c.name === name);
+  const twh = (v) => (v == null ? 'No data' : `${number(Math.round(v * (Math.abs(v) < 10 ? 10 : 1)) / (Math.abs(v) < 10 ? 10 : 1))} TWh`);
+  const signedTwh = (v) => `${v < 0 ? '−' : '+'}${number(Math.round(Math.abs(v)))} TWh`;
+  const pc = (v) => (v == null ? 'No data' : `${v < 1 && v > 0 ? v.toFixed(1) : Math.round(v)}%`);
+  const change = (name) => at(country(name), last) - at(country(name), base);
+  const world = (y) => n.world.find((w) => w.year === y);
+  const wLast = world(last), wBase = world(base), wFirst = n.world[0];
+  const china = country('China'), france = country('France');
+  // The first year from which China stayed ahead of France.
+  const passed = Array.from({ length: last - 1990 + 1 }, (_, i) => 1990 + i).find((y) => Array.from({ length: last - y + 1 }, (_, k) => y + k).every((k) => at(china, k) > at(france, k)));
+  const series = NUCLEAR_LINES.map((l) => ({ label: l.name, colour: l.colour, ink: l.ink, points: Array.from({ length: last - p.first + 1 }, (_, i) => p.first + i).map((y) => [`${y}-01-01`, at(country(l.name), y)]).filter(([, v]) => v != null) }));
+  const changes = n.countries.filter((c) => at(c, base) != null && at(c, last) != null && Math.abs(at(c, last) - at(c, base)) >= 1).map((c) => ({ name: c.name, change: at(c, last) - at(c, base) })).sort((a, b) => b.change - a.change);
+  const shares = n.countries.filter((c) => shareAt(c, last) > 0).map((c) => ({ name: c.name, value: shareAt(c, last), base: shareAt(c, base) })).sort((a, b) => b.value - a.value);
+  const years = [1990, 2000, base, 2020, last];
+  const source = <p className="chart-note">Source: <a href={p.emberPage} target="_blank" rel="noreferrer">Ember</a> yearly electricity data, CC BY 4.0; <a href={p.eiaPage} target="_blank" rel="noreferrer">EIA</a> for the US before 2000.</p>;
+  const download = <><p className="download-intro">Nuclear power generation in TWh and its share of electricity generation for every country with reactors, each year since {p.first}, and the world since {wFirst.year}, as a gzipped CSV.</p><Download file="nuclear-power-by-country.csv.gz" common={page.common} /></>;
+  return <>
+    <div className="title-block"><h1 className="dk-h1">{page.title}</h1><p className="lede">China generated {twh(at(china, last))} of nuclear power in {last}, {twh(change('China'))} more than in {base}. Japan generated {twh(-change('Japan'))} less and Germany, which closed its last reactors in 2023, {twh(-change('Germany'))} less. World nuclear generation rose {Math.round((wLast.twh / wBase.twh - 1) * 100)}% over the same years.</p></div>
+    <ChartCard
+      id="nuclear-largest"
+      title="Nuclear power generation in five countries"
+      description={`China passed France in ${passed} and is second only to the US. Japan shut its reactors after the Fukushima accident in 2011 and has restarted some of them.`}
+      tabs={[
+        { label: 'Chart', content: <LineChart series={series} format={twh} axis={(v) => `${number(v)}`} yTitle="TWh a year" yearly gapDays={400} label={`Nuclear power generation each year from ${p.first} to ${last}: ${series.map((s) => `${s.label} ${twh(s.points.at(-1)[1])}`).join(', ')} in ${last}.`} /> },
+        { label: 'Every country', short: 'Countries', content: <ShowMore total={n.countries.length} initial={15} step={40} noun="countries">{(k) => <DataTable rows={n.countries.slice(0, k)} columns={[{ key: 'name', header: 'Country', render: (c) => c.name }, ...years.map((y, i) => ({ key: String(y), header: String(y), align: 'right', hideBelow: i > 0 && i < 3 ? 'sm' : undefined, render: (c) => (at(c, y) == null ? '–' : number(Math.round(at(c, y)))) }))]} rowKey={(c) => c.name} />}</ShowMore> },
+        { label: 'Download', content: download },
+      ]}
+      footer={source}
+    />
+    <ChartCard
+      id="nuclear-change"
+      title={`Change in nuclear power generation, ${base} to ${last}`}
+      description={`Every country with figures for both years, except changes under 1 TWh. Ukraine is left out: its figures stop in 2022.`}
+      tabs={[
+        { label: 'Chart', content: <Co2Ranges rows={changes} min={-250} max={450} step={100} format={signedTwh} tick={(v) => (v ? `${v < 0 ? '−' : '+'}${Math.abs(v)}` : '0')} fill={(r) => (r.change < 0 ? SERIES_COLOURS[1] : SERIES_COLOURS[0])} nameWidth={170} valueWidth={88} /> },
+        { label: 'Tabular data', short: 'Tabular', content: <DataTable rows={changes} columns={[{ key: 'name', header: 'Country', render: (r) => r.name }, { key: 'base', header: String(base), align: 'right', render: (r) => twh(at(country(r.name), base)) }, { key: 'last', header: String(last), align: 'right', render: (r) => twh(at(country(r.name), last)) }, { key: 'change', header: 'Change', align: 'right', render: (r) => signedTwh(r.change) }]} rowKey={(r) => r.name} /> },
+      ]}
+      footer={source}
+    />
+    <ChartCard
+      id="nuclear-share"
+      title={`Share of electricity from nuclear power, ${last}`}
+      description={`Nuclear plants made ${pc(shareAt(france, last))} of France's electricity, ${pc(shareAt(country('United States'), last))} of the US's and ${pc(shareAt(china, last))} of China's. Worldwide the share was ${pc(wLast.share)}.`}
+      tabs={[
+        { label: 'Chart', content: <ValueBars rows={[...shares, { name: 'World', value: wLast.share, colour: '#8a9195' }].sort((a, b) => b.value - a.value)} colour={SERIES_COLOURS[0]} format={pc} /> },
+        { label: 'Tabular data', short: 'Tabular', content: <DataTable rows={shares} columns={[{ key: 'name', header: 'Country', render: (r) => r.name }, { key: 'base', header: String(base), align: 'right', render: (r) => pc(r.base) }, { key: 'value', header: String(last), align: 'right', render: (r) => pc(r.value) }]} rowKey={(r) => r.name} /> },
+      ]}
+      footer={source}
+    />
+    <ChartCard
+      id="nuclear-world"
+      title="World nuclear power generation"
+      description={`${twh(wLast.twh)} in ${last}. Its share of the world's electricity fell from ${pc(wFirst.share)} in ${wFirst.year} to ${pc(wLast.share)}, as other sources grew faster.`}
+      tabs={[
+        { label: 'TWh', content: <LineChart series={[{ label: 'World', points: n.world.map((w) => [`${w.year}-01-01`, w.twh]) }]} format={twh} axis={(v) => number(v)} yTitle="TWh a year" yearly zero gapDays={400} label={`World nuclear power generation each year from ${wFirst.year} to ${last}, ${twh(wLast.twh)} in ${last}.`} /> },
+        { label: 'Share of electricity', short: 'Share', content: <LineChart series={[{ label: 'World', points: n.world.map((w) => [`${w.year}-01-01`, w.share]) }]} format={(v) => `${v.toFixed(1)}%`} axis={(v) => `${v}%`} yTitle="Share of generation" yearly zero gapDays={400} label={`Nuclear share of world electricity generation, ${pc(wFirst.share)} in ${wFirst.year} and ${pc(wLast.share)} in ${last}.`} /> },
+      ]}
+      footer={source}
+    />
+    <section className="insight-notes">
+      <SectionHeading>About the data</SectionHeading>
+      <ul>
+        <li>Ember compiles each country&apos;s official statistics. Some report gross output, others net: France&apos;s {twh(at(france, last))} is gross, and its grid operator reports 373 TWh net.</li>
+        <li>Ukraine&apos;s figures stop in 2022; the world total includes Ember&apos;s estimate for it since. Figures for Switzerland, Pakistan, South Africa and Armenia start in 2000.</li>
+      </ul>
+    </section>
+  </>;
+}
+
+const INSIGHT_VIEWS = { 'nuclear-power-by-country': NuclearInsight, 'energy-inflation-2026': EnergyInflationInsight, 'world-energy-by-source': WorldEnergyInsight, 'fossil-co2-2026': FossilCo2Insight, 'data-center-grid-costs': DataCenterGridInsight, 'car-fuel-costs': CarFuelInsight, 'pjm-power-prices': PjmPricesInsight, 'investor-owned-utilities': UtilityOwnershipInsight, 'gold-top-export': GoldExportsInsight, 'eu-oil-gas-imports': EuImportsInsight, 'fuel-minutes-of-work': FuelWorkInsight };
 function Insight({ page }) {
   const View = INSIGHT_VIEWS[page.slug];
   return <View page={page} />;

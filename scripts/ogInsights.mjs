@@ -118,4 +118,14 @@ if (fuel) {
     figures: [{ value: `${l.dieselMinutes.toFixed(1)} min`, label: 'Diesel', colour: ORANGE }, { value: `${l.gasMinutes.toFixed(1)} min`, label: 'Regular gas', colour: BLUE }],
   });
 }
+const nuclear = load('nuclear-power-by-country');
+if (nuclear) {
+  const n = nuclear.nuclear, p = n.study, at = (name, y) => { const c = n.countries.find((r) => r.name === name); return c.twh[y - c.first]; };
+  const d = (name) => Math.round(at(name, p.last) - at(name, n.base)), signed = (v) => `${v < 0 ? '−' : '+'}${Math.abs(v)} TWh`;
+  images.push({
+    out: join(data, 'og-nuclear-power-by-country.png'), title: nuclear.title, source: 'Ember',
+    key: `Change in nuclear power generation, ${n.base} to ${p.last}.`,
+    figures: [['China', BLUE], ['Japan', ORANGE], ['Germany', ORANGE]].map(([name, colour]) => ({ value: signed(d(name)), label: name, colour })),
+  });
+}
 renderOgImages({ name: 'US Energy Price Monitor', icon: '⚡', url: 'kadoa.com/energy-prices' }, images);
