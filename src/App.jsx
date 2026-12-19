@@ -636,7 +636,7 @@ function RateCases({ page }) {
     <KeyFigures
       items={[
         { label: 'Open cases', value: number(open.length), note: `In ${page.states.length} states` },
-        biggest && { label: 'Largest open request', value: millions(biggest.requested), note: `${biggest.utility}, ${biggest.state}` },
+        biggest && { label: 'Largest open request', value: millions(biggest.requested), note: `${/\(([^)]+)\)$/.exec(biggest.utility)?.[1] ?? biggest.utility}, ${biggest.state}`, title: biggest.utility },
         { label: 'Decided', value: number(page.cases.length - open.length), note: 'In the past two years' },
         { label: 'States', value: page.states.map((s) => s.code).join(', '), note: 'Checked weekly' },
       ]}
