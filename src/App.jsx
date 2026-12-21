@@ -1622,7 +1622,7 @@ function StateGenerationInsight({ page }) {
     <div className="title-block"><h1 className="dk-h1">{page.title}</h1><p className="lede">Natural gas was the largest source of electricity in {now.gas} states in the {latest}, and coal in {spell(now.coal)}. In {p.first} coal led in {then.coal} states and gas in {spell(then.gas)}. Wind now leads in {led('wind')}, hydro in {spell(now.hydro)}, nuclear in {spell(now.nuclear)}, oil in {led('oil')} and, counting rooftop panels, solar in {led('solar')}.</p></div>
     <ChartCard
       id="generation-map"
-      title="Largest source of electricity generated in each state"
+      title="Most produced type of electricity in each state"
       description={`Shares of what the state generates, not of what it uses: Maryland got ${whole(md.share)} of its electricity from other states in ${p.flowYear}.`}
       tabs={[
         { label: 'Chart', content: <SourceMap states={states} keys={keys} periods={periods} through={p.through} href={(s) => stateUrl(s.slug)} /> },

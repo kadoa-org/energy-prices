@@ -1018,7 +1018,7 @@ if (euImports) {
 {
   // Electricity generation by source and state since 1990, from EIA: a data module written by the datasets
   // state-generation/build.mjs, not part of the energy export. Rerun it when EIA releases a new month.
-  const slug = 'largest-electricity-source-by-state', title = `Largest source of electricity in each state since ${GENERATION_STUDY.first}`;
+  const slug = 'largest-electricity-source-by-state', title = 'United States of Energy: most produced type of electricity in each state';
   INSIGHTS.unshift({ slug, title, summary: `The source that generates the most electricity in each state, every year from ${GENERATION_STUDY.first} to ${monthLabel(`${GENERATION_STUDY.through}-01`)}, with each state's full mix and the electricity it trades with other states.` });
   const rows = GENERATION_STATES.map((s) => ({ ...s, slug: slugify(s.name) }));
   await page(`insights/${slug}`, `${BASE}/insights/${slug}`, { kind: 'insight', slug, title, generation: { study: GENERATION_STUDY, keys: GENERATION_KEYS, periods: GENERATION_PERIODS, us: GENERATION_US, states: rows } });

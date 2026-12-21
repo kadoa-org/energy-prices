@@ -16,11 +16,11 @@ const paths = g.states.map((s) => `<path d="${PATHS[s.code].d}" fill="${SOURCE[m
 const key = GENERATION_SOURCES.filter((s) => now[s.key]).sort((a, b) => now[b.key] - now[a.key]).map((s) => `<li><i style="background:${s.fill}"></i>${s.name}<b>${now[s.key]}</b></li>`).join('');
 const html = `<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=block"><style>
 body{margin:0;width:1200px;height:630px;box-sizing:border-box;padding:40px 56px;font-family:"Atkinson Hyperlegible",Arial,sans-serif;color:#0b0c0c;background:#fff;position:relative}
-h1{font-size:50px;line-height:1.1;margin:0 0 18px}ul{list-style:none;margin:0;padding:0;width:330px}
+h1{font-size:48px;line-height:1.1;margin:0 0 18px}ul{list-style:none;margin:0;padding:0;width:330px}
 li{display:flex;align-items:center;gap:14px;font-size:36px;line-height:54px}li b{margin-left:auto}i{width:28px;height:28px}
 svg{position:absolute;right:40px;top:116px;width:750px}path{stroke:#fff;stroke-width:1.5}
 p{position:absolute;left:56px;bottom:26px;margin:0;font-size:23px;color:#505a5f}
-</style></head><body><h1>Largest source of electricity in each state</h1><ul>${key}</ul><svg viewBox="0 0 975 610">${paths}</svg>
+</style></head><body><h1>Most produced type of electricity in each state</h1><ul>${key}</ul><svg viewBox="0 0 975 610">${paths}</svg>
 <p>Number of states led, ${spanLabel('latest', g.study.through)}. Source: EIA · kadoa.com/energy-prices</p></body></html>`;
 const dir = mkdtempSync(join(tmpdir(), 'energy-og-'));
 try {
