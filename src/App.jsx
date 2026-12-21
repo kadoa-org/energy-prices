@@ -8,6 +8,7 @@ import StateExplorer from './StateExplorer';
 import OilShocks from './OilShocks';
 import Co2Changes, { Co2Ranges } from './Co2Changes';
 import EnergyStream, { FOSSIL, ScenarioExplorer, SOURCES, pct, spell, toRecords, total as sumOf } from './WorldEnergy';
+import { LeaderCounts, LeaderTable, SOURCE, SourceMap, StateMix, countLeads, mixOf, spanLabel, terawatt, whole } from './GenerationMap';
 import FuelWork from './FuelWork';
 import EnergyCpi, { ALL as CPI_ALL, signed } from './EnergyCpi';
 import PriceSpread from './PriceSpread';
@@ -1597,7 +1598,77 @@ function NuclearInsight({ page }) {
   </>;
 }
 
-const INSIGHT_VIEWS = { 'nuclear-power-by-country': NuclearInsight, 'energy-inflation-2026': EnergyInflationInsight, 'world-energy-by-source': WorldEnergyInsight, 'fossil-co2-2026': FossilCo2Insight, 'data-center-grid-costs': DataCenterGridInsight, 'car-fuel-costs': CarFuelInsight, 'pjm-power-prices': PjmPricesInsight, 'investor-owned-utilities': UtilityOwnershipInsight, 'gold-top-export': GoldExportsInsight, 'eu-oil-gas-imports': EuImportsInsight, 'fuel-minutes-of-work': FuelWorkInsight };
+// The largest source of electricity in each state since 1990, the states each source leads, every state's full mix and
+// the electricity that crosses state lines.
+function StateGenerationInsight({ page }) {
+  const g = page.generation, p = g.study, { keys, periods, states } = g, last = periods.length - 1;
+  const now = countLeads(states, keys, last), then = countLeads(states, keys, 0);
+  const latest = spanLabel('latest', p.through);
+  const state = (code) => states.find((s) => s.code === code);
+  const only = (key) => states.filter((s) => s.code !== 'DC' && mixOf(s.rows[last], keys).top.key === key).map((s) => s.name);
+  const led = (key) => (now[key] === 1 ? only(key)[0] : `${spell(now[key])} states`);
+  const maine = periods.filter((q, i) => mixOf(state('ME').rows[i], keys).top.key === 'biomass').join(' and ');
+  const ca = mixOf(state('CA').rows[last], keys), caLarge = mixOf(state('CA').rows[last], keys, false), nv = mixOf(state('NV').rows[last], keys);
+  const inShare = (row, key) => whole(row.ranked.find((r) => r.key === key).share);
+  // Net electricity from other states in the flow year, against everything the state had: its own generation plus what
+  // came in from other states and abroad.
+  const fi = periods.indexOf(p.flowYear);
+  const flows = states.filter((s) => s.flow).map((s) => { const made = mixOf(s.rows[fi], keys, false).total; return { name: s.name, code: s.code, change: s.flow.inflow / 1000, made, abroad: s.flow.abroad / 1000, share: (s.flow.inflow / (made + s.flow.inflow + s.flow.abroad)) * 100, sent: (-s.flow.inflow / made) * 100 }; }).sort((a, b) => a.change - b.change);
+  const ends = [...flows.slice(0, 8), ...flows.slice(-8)];
+  const md = flows.find((f) => f.code === 'MD'), wy = flows.find((f) => f.code === 'WY');
+  const signedTwh = (v) => `${v < 0 ? '−' : '+'}${Math.abs(v) < 9.5 ? Math.abs(v).toFixed(1) : Math.round(Math.abs(v))} TWh`;
+  const download = <><p className="download-intro">Electricity generation by source in GWh for every state, DC and the US, each year since {p.first} and for the {latest}, as a gzipped CSV.</p><Download file="largest-electricity-source-by-state.csv.gz" common={page.common} /></>;
+  return <>
+    <div className="title-block"><h1 className="dk-h1">{page.title}</h1><p className="lede">Natural gas was the largest source of electricity in {now.gas} states in the {latest}, and coal in {spell(now.coal)}. In {p.first} coal led in {then.coal} states and gas in {spell(then.gas)}. Wind now leads in {led('wind')}, hydro in {spell(now.hydro)}, nuclear in {spell(now.nuclear)}, oil in {led('oil')} and, counting rooftop panels, solar in {led('solar')}.</p></div>
+    <ChartCard
+      id="generation-map"
+      title="Largest source of electricity generated in each state"
+      description={`Shares of what the state generates, not of what it uses: Maryland got ${whole(md.share)} of its electricity from other states in ${p.flowYear}.`}
+      tabs={[
+        { label: 'Chart', content: <SourceMap states={states} keys={keys} periods={periods} through={p.through} href={(s) => stateUrl(s.slug)} /> },
+        { label: 'Tabular data', short: 'Tabular', content: <LeaderTable states={states} keys={keys} periods={periods} /> },
+        { label: 'Download', content: download },
+      ]}
+    />
+    <ChartCard
+      id="generation-counts"
+      title={`Number of states led by each source, ${p.first} to ${p.through.slice(0, 4)}`}
+      description={`Each column is a year and adds up to the 50 states. The last is the ${latest}. Biomass, in beige, led in Maine in ${maine}.`}
+      tabs={[
+        { label: 'Chart', content: <LeaderCounts states={states} keys={keys} periods={periods} through={p.through} /> },
+        { label: 'Tabular data', short: 'Tabular', content: <ShowMore total={periods.length} initial={15} noun="years">{(n) => <DataTable rows={periods.map((q, i) => ({ q, n: countLeads(states, keys, i) })).reverse().slice(0, n)} rowKey={(r) => r.q} columns={[{ key: 'year', header: 'Year', render: (r) => spanLabel(r.q, p.through) }, ...['coal', 'gas', 'nuclear', 'hydro', 'wind', 'solar', 'oil', 'biomass'].map((k) => ({ key: k, header: SOURCE[k].name, align: 'right', render: (r) => r.n[k] }))]} />}</ShowMore> },
+      ]}
+    />
+    <ChartCard
+      id="generation-mix"
+      title={`Electricity generation by source in each state, ${latest}`}
+      description="Shares of the electricity generated in the state. The right column is the total in terawatt-hours."
+      tabs={[{ label: 'Chart', content: <StateMix states={states} us={g.us} keys={keys} /> }]}
+    />
+    <ChartCard
+      id="generation-flows"
+      title={`Net electricity received from other states, ${p.flowYear}`}
+      description={`The eight largest net senders and receivers. Wyoming sent out ${whole(wy.sent)} of what it generated.`}
+      tabs={[
+        { label: 'Chart', content: <Co2Ranges rows={ends} min={-100} max={66} step={20} format={signedTwh} tick={(v) => (v ? `${v < 0 ? '−' : '+'}${Math.abs(v)}` : '0')} fill={(r) => (r.change < 0 ? SERIES_COLOURS[0] : SERIES_COLOURS[1])} nameWidth={130} valueWidth={84} /> },
+        { label: 'Every state', short: 'States', content: <ShowMore total={flows.length} initial={15} noun="states">{(n) => <DataTable rows={flows.slice(0, n)} rowKey={(r) => r.code} columns={[{ key: 'name', header: 'State', render: (r) => r.name }, { key: 'made', header: 'Generated by large plants, TWh', align: 'right', render: (r) => terawatt(r.made) }, { key: 'net', header: 'Net from other states', align: 'right', render: (r) => signedTwh(r.change) }, { key: 'abroad', header: 'Net from abroad', align: 'right', hideBelow: 'sm', render: (r) => (Math.abs(r.abroad) < 0.05 ? '0' : signedTwh(r.abroad)) }]} />}</ShowMore> },
+      ]}
+    />
+    <section className="insight-notes">
+      <SectionHeading>About the data</SectionHeading>
+      <ul>
+        <li>The map shows where electricity is generated, not where it is used. Hoover Dam counts in both Arizona and Nevada, each with its own turbines, and hydro made {inShare(nv, 'hydro')} of Nevada&apos;s electricity.</li>
+        <li>Solar includes rooftop and other small panels, which EIA estimates from {p.roofFrom} and reports outside its state totals. Counting large plants only, {SOURCE[caLarge.top.key].name.toLowerCase()} leads in California with {whole(caLarge.top.share)}, against {whole(ca.top.share)} for solar when all panels count.</li>
+        <li>Years to {p.last} are final. The {latest} come from EIA&apos;s monthly survey and will be revised; close states such as Colorado, Oklahoma and Wisconsin can change places.</li>
+        <li>Counts cover the 50 states. DC is on the map, but generates less in a year than a single large plant.</li>
+        <li>Oil is petroleum burned in power plants, mostly fuel oil and diesel, and petroleum coke. Biomass is wood, landfill gas and waste. Other is geothermal, industrial gases, storage and small amounts EIA withholds by source. Alaska and Hawaii have no link to other states.</li>
+        <li>Sources: EIA <a href={p.annual} target="_blank" rel="noreferrer">state electricity data</a>, <a href={p.monthly} target="_blank" rel="noreferrer">Electric Power Monthly</a> and <a href={p.seds} target="_blank" rel="noreferrer">State Energy Data System</a>.</li>
+      </ul>
+    </section>
+  </>;
+}
+
+const INSIGHT_VIEWS = { 'largest-electricity-source-by-state': StateGenerationInsight, 'nuclear-power-by-country': NuclearInsight, 'energy-inflation-2026': EnergyInflationInsight, 'world-energy-by-source': WorldEnergyInsight, 'fossil-co2-2026': FossilCo2Insight, 'data-center-grid-costs': DataCenterGridInsight, 'car-fuel-costs': CarFuelInsight, 'pjm-power-prices': PjmPricesInsight, 'investor-owned-utilities': UtilityOwnershipInsight, 'gold-top-export': GoldExportsInsight, 'eu-oil-gas-imports': EuImportsInsight, 'fuel-minutes-of-work': FuelWorkInsight };
 function Insight({ page }) {
   const View = INSIGHT_VIEWS[page.slug];
   return <View page={page} />;

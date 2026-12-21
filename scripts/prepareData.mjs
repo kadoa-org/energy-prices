@@ -10,6 +10,8 @@ import { CAR_LISTS, CAR_SALES_PERIOD, MILES_A_YEAR, carCosts } from '../src/cars
 import { ENERGY_BURDEN, GRID_COSTS, GRID_COSTS_STUDY, PJM_ZONE_COSTS } from '../src/gridCosts.mjs';
 import { CO2_2026_FUELS, CO2_2026_REGIONS, CO2_ROWS, CO2_STUDY } from '../src/co2Emissions.mjs';
 import { USEFUL_HISTORY, USEFUL_KEYS, USEFUL_SCENARIOS, USEFUL_STUDY } from '../src/usefulEnergy.mjs';
+import { GENERATION_KEYS, GENERATION_PERIODS, GENERATION_STATES, GENERATION_STUDY, GENERATION_US } from '../src/stateGeneration.mjs';
+import { countLeads } from '../src/GenerationMap.jsx';
 import { NUCLEAR_COUNTRIES, NUCLEAR_STUDY, NUCLEAR_WORLD } from '../src/nuclearPower.mjs';
 
 const root = resolve(import.meta.dirname, '..');
@@ -1013,15 +1015,27 @@ if (euImports) {
   for (const w of NUCLEAR_WORLD) lines.push(['World', w.year, w.twh, w.share].join(','));
   await writeFile(join(out, `downloads/${slug}.csv.gz`), gzipSync(lines.join('\n') + '\n'));
 }
+{
+  // Electricity generation by source and state since 1990, from EIA: a data module written by the datasets
+  // state-generation/build.mjs, not part of the energy export. Rerun it when EIA releases a new month.
+  const slug = 'largest-electricity-source-by-state', title = `Largest source of electricity in each state since ${GENERATION_STUDY.first}`;
+  INSIGHTS.unshift({ slug, title, summary: `The source that generates the most electricity in each state, every year from ${GENERATION_STUDY.first} to ${monthLabel(`${GENERATION_STUDY.through}-01`)}, with each state's full mix and the electricity it trades with other states.` });
+  const rows = GENERATION_STATES.map((s) => ({ ...s, slug: slugify(s.name) }));
+  await page(`insights/${slug}`, `${BASE}/insights/${slug}`, { kind: 'insight', slug, title, generation: { study: GENERATION_STUDY, keys: GENERATION_KEYS, periods: GENERATION_PERIODS, us: GENERATION_US, states: rows } });
+  const lines = [`state,period,${GENERATION_KEYS.map((k) => `${k}_gwh`).join(',')},small_scale_solar_in_solar_gwh`];
+  for (const s of [...GENERATION_STATES, { name: 'United States', rows: GENERATION_US }]) s.rows.forEach((r, i) => lines.push([s.name, GENERATION_PERIODS[i] === 'latest' ? `12 months to ${GENERATION_STUDY.through}` : GENERATION_PERIODS[i], ...r].join(',')));
+  await writeFile(join(out, `downloads/${slug}.csv.gz`), gzipSync(lines.join('\n') + '\n'));
+}
 if (INSIGHTS.length) await page('insights', `${BASE}/insights`, { kind: 'insights', insights: INSIGHTS });
 await page('about', `${BASE}/about`, { kind: 'about', counts: { series: manifest.series, rows: manifest.rows, states: states.length } });
 // The newest insight, announced in a banner under the navigation on every other page until the date given. Decided
 // here at build time, so the prerendered page and the browser agree. The banner has its own text, about 50
 // characters with the number first, so it fits a phone in one or two lines; the page keeps the full title.
+const leads = (i) => countLeads(GENERATION_STATES, GENERATION_KEYS, i);
 const ANNOUNCE = {
-  slug: 'nuclear-power-by-country',
-  until: '2027-01-14',
-  text: 'Nuclear power generation by country since 1990',
+  slug: 'largest-electricity-source-by-state',
+  until: '2027-01-21',
+  text: `Coal is the top power source in ${leads(GENERATION_PERIODS.length - 1).coal} states, down from ${leads(0).coal} in ${GENERATION_STUDY.first}`,
 };
 const announced = INSIGHTS.find((i) => i.slug === ANNOUNCE.slug);
 if (announced && ANNOUNCE.text && new Date().toISOString().slice(0, 10) <= ANNOUNCE.until) common.announce = { key: `insights/${announced.slug}`, href: announced.href ?? `${BASE}/insights/${announced.slug}`, title: ANNOUNCE.text };

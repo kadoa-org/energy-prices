@@ -517,3 +517,15 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,su
 @media (max-width:480px){.scenarios__ends{margin:2px 0 0}}
 .scenarios__note{font-size:16px;margin:0 0 16px;max-width:70ch}.scenarios__name{display:block;font-size:19px;margin:0 0 2px}
 .stream__tip-total td{border-top:1px solid #b1b4b6;padding-top:4px;font-weight:700}
+
+/* Largest electricity source by state (GenerationMap.jsx) */
+.genmap__key{display:flex;flex-wrap:wrap;gap:6px 20px;list-style:none;margin:0 0 12px;padding:0;font-size:16px}
+.genmap__key li{display:inline-flex;align-items:center;gap:8px}.genmap__key i,.genmap__card i{display:inline-block;width:14px;height:14px;flex:none}
+.genmap__label{font-size:17px;font-weight:700;font-variant-numeric:tabular-nums;pointer-events:none}
+.genmap__card{font-size:16px;min-width:190px;bottom:auto;left:auto;pointer-events:none}.genmap__list{display:none}.genmap__card span{display:flex;align-items:center;gap:8px}.genmap__card b{margin-left:auto}
+.explorer__time .genmap__when{min-width:16.5em}
+/* Unlabelled slivers keep their true width: the shared padding would draw a 0.3% part as 1.5%. */
+.genmix .split__part--tiny{padding:0;border-left-width:1px}
+.gencounts svg{display:block}.gencounts__tick{font-size:14px;fill:var(--dk-muted);font-variant-numeric:tabular-nums}
+.gencounts__end{font-size:16px;fill:var(--dk-ink)}.gencounts__n{font-weight:700;font-variant-numeric:tabular-nums}
+@media (max-width:640px){.genmap__label{display:none}.genmap__list{display:block}.genmap__card{position:static;margin-top:8px}.explorer__time .genmap__when{min-width:0;width:7.5em;flex:none;white-space:normal;font-size:14px;line-height:1.25}}

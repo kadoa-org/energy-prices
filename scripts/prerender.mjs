@@ -1,6 +1,7 @@
 // Renders every route to static HTML with its title, description, structured data and sitemap. The page's data is
 // not inlined: the HTML names the data folder and the browser fetches the page file before hydrating, so a state page
 // is a few kilobytes of HTML instead of carrying twenty years of monthly figures twice.
+import { countLeads } from '../src/GenerationMap.jsx';
 import { existsSync } from 'node:fs';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
@@ -117,6 +118,12 @@ function seo(page, path) {
       : `Monthly US exports by Census product category since ${monthLabel(`${g.rows[0].month}-01`)}. ${g.led.length ? `Gold led in ${g.led.length} of the last 12 months. ` : ''}In ${monthLabel(`${l.month}-01`)}: gold ${b(l.gold)}, crude oil ${b(l.crude)}, pharmaceuticals ${b(l.pharma)}.`;
     crumbs.push({ name: 'Insights', url: `${SITE}/energy-prices/insights` }, { name: 'Gold exports', url: canonical });
     ld = [dataset(`US exports of gold, crude oil, pharmaceuticals and aircraft engines, monthly since ${g.rows[0].month.slice(0, 4)}`, description, { temporalCoverage: `${g.rows[0].month}/${l.month}`, isBasedOn: ['https://www.census.gov/foreign-trade/Press-Release/current_press_release/index.html'], distribution: [{ '@type': 'DataDownload', encodingFormat: 'text/csv', contentUrl: `${absolute(dataPath)}/downloads/gold-top-export.csv.gz` }] })];
+  } else if (page.kind === 'insight' && page.slug === 'largest-electricity-source-by-state') {
+    const g = page.generation, p = g.study, now = countLeads(g.states, g.keys, g.periods.length - 1), then = countLeads(g.states, g.keys, 0);
+    title = page.title;
+    description = `Map of the largest source of electricity in each US state, every year from ${p.first} to ${p.through.slice(0, 4)}. Natural gas leads in ${now.gas} states and coal in ${now.coal}, down from ${then.coal} in ${p.first}. Full mix by state, from EIA data.`;
+    crumbs.push({ name: 'Insights', url: `${SITE}/energy-prices/insights` }, { name: 'Largest electricity source by state', url: canonical });
+    ld = [dataset(`Electricity generation by source and US state, yearly since ${p.first}`, description, { temporalCoverage: `${p.first}/${p.through}`, isBasedOn: [p.annual, p.monthly, p.seds], distribution: [{ '@type': 'DataDownload', encodingFormat: 'text/csv', contentUrl: `${absolute(dataPath)}/downloads/${page.slug}.csv.gz` }] })];
   } else if (page.kind === 'insight' && page.slug === 'nuclear-power-by-country') {
     const n = page.nuclear, p = n.study, at = (name, y) => { const c = n.countries.find((r) => r.name === name); return c.twh[y - c.first]; };
     const d = (name) => Math.round(at(name, p.last) - at(name, n.base));
