@@ -1,13 +1,14 @@
-// Link previews for every energy insight, from the built page data, with the shared layout in og-insight.mjs. Each
+// Link previews for every energy insight and the card the other pages share, from the built page data, with the shared layout in og-insight.mjs. Each
 // image goes next to the page data as og-<slug>.png, so it is published with the run it describes.
 import { existsSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { renderOgImages } from './og-insight.mjs';
 import { carRange } from '../src/cars.mjs';
+import { cents, dateLabel, money, monthLabel } from '../src/model.mjs';
 
 const root = resolve(import.meta.dirname, '..');
 const data = join(root, 'public/data');
-const load = (slug) => { const f = join(data, `insights/${slug}.json`); return existsSync(f) ? JSON.parse(readFileSync(f, 'utf8')) : null; };
+const load = (slug) => { const f = join(data, `insights/${slug}.json`); const page = existsSync(f) ? JSON.parse(readFileSync(f, 'utf8')) : null; return page?.unavailable ? null : page; };
 // The site's series colours (SERIES_COLOURS in LineChart.jsx) and the PJM chart's colours (PJM_COLOURS in App.jsx).
 const BLUE = '#154275', ORANGE = '#c84c04', TEAL = '#28a197', LIGHT = '#eeae86', GREY = '#c3c6c8';
 const pct = (v) => `${v > 0 ? '+' : ''}${v.toFixed(1)}%`;
@@ -128,4 +129,19 @@ if (nuclear) {
     figures: [['China', BLUE], ['Japan', ORANGE], ['Germany', ORANGE]].map(([name, colour]) => ({ value: signed(d(name)), label: name, colour })),
   });
 }
-renderOgImages({ name: 'US Energy Price Monitor', icon: '⚡', url: 'kadoa.com/energy-prices' }, images);
+// The card every other page shares, with this week's US prices.
+const { headlines: h } = JSON.parse(readFileSync(join(data, 'home.json'), 'utf8'));
+images.push({
+  out: join(data, 'og-image.png'), title: 'US energy prices', source: 'EIA',
+  key: `US averages, week of ${dateLabel(h.gasoline.date)}. Electricity: 12 months to ${monthLabel(h.electricity.date)}.`,
+  figures: [{ value: money(h.gasoline.value), label: 'Regular gas, a gallon', colour: BLUE }, { value: money(h.diesel.value), label: 'Diesel, a gallon', colour: ORANGE }, { value: cents(h.electricity.price12), label: 'Home electricity, a kWh', colour: TEAL }],
+});
+// An insight without data still has its address, so it gets a card with its title.
+for (const { slug, title } of JSON.parse(readFileSync(join(data, 'insights.json'), 'utf8')).insights) {
+  const out = join(data, `og-${slug}.png`);
+  if (!images.some((i) => i.out === out) && !existsSync(out)) images.push({ out, title, source: 'US Energy Price Monitor' });
+}
+// Headless Chrome fails to render a page now and then, so each image gets three tries.
+for (const image of images) for (let attempt = 1; ; attempt++) {
+  try { renderOgImages({ name: 'US Energy Price Monitor', icon: '⚡', url: 'kadoa.com/energy-prices' }, [image]); break; } catch (error) { if (attempt === 3) throw error; }
+}
