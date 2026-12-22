@@ -16,6 +16,8 @@ import GapDots from './GapDots';
 import PriceGaps from './PriceGaps';
 import SplitBars from './SplitBars';
 import ValueBars from './ValueBars';
+import { TANK_GALLONS, TANK_LITERS } from './fullTank.mjs';
+import TankMap, { payBasis, worldShare } from './TankMap';
 import FuelDots from './FuelDots';
 import CarRange from './CarRange';
 import { CARS, FAST_CHARGING, FUEL_ORDER, UNITS, carCosts, carFullRange, carRange } from './cars.mjs';
@@ -1673,7 +1675,82 @@ function StateGenerationInsight({ page }) {
   </>;
 }
 
-const INSIGHT_VIEWS = { 'largest-electricity-source-by-state': StateGenerationInsight, 'nuclear-power-by-country': NuclearInsight, 'energy-inflation-2026': EnergyInflationInsight, 'world-energy-by-source': WorldEnergyInsight, 'fossil-co2-2026': FossilCo2Insight, 'data-center-grid-costs': DataCenterGridInsight, 'car-fuel-costs': CarFuelInsight, 'pjm-power-prices': PjmPricesInsight, 'investor-owned-utilities': UtilityOwnershipInsight, 'gold-top-export': GoldExportsInsight, 'eu-oil-gas-imports': EuImportsInsight, 'fuel-minutes-of-work': FuelWorkInsight };
+// A full tank as a share of a month's take-home pay. The US is the story (orange), the EU average grey, countries blue.
+function FullTankInsight({ page }) {
+  const { rows, study: p, from, to, world, worldStudy: w } = page.tank;
+  const us = rows.find((r) => r.code === 'US'), countries = rows.filter((r) => r.code !== 'US' && r.code !== 'EU27_2020');
+  const least = countries[0], most = countries.at(-1);
+  const share = (v) => `${v.toFixed(1)}%`;
+  const amount = (r, v) => `${r.code === 'US' ? '$' : '€'}${number(Math.round(v))}`;
+  const colour = (r) => ({ US: SERIES_COLOURS[1], EU27_2020: '#8a9195' })[r.code] ?? SERIES_COLOURS[0];
+  const shares = (fuel) => rows.map((r) => ({ name: r.name, value: r[fuel].share, colour: colour(r) })).sort((a, b) => a.value - b.value);
+  const extremes = (value) => { const s = [...countries].sort((a, b) => value(a) - value(b)); return [s[0], s.at(-1)]; };
+  const [cheap, dear] = extremes((r) => r.gas.tank), [low, high] = extremes((r) => r.pay);
+  const euros = (value) => countries.map((r) => ({ name: r.name, value: value(r) }));
+  const eu = rows.find((r) => r.code === 'EU27_2020');
+  return <>
+    <div className="title-block"><h1 className="dk-h1">{page.title}</h1><p className="lede">Filling a {TANK_LITERS}-liter ({TANK_GALLONS.toFixed(1)}-gallon) tank with gas takes {share(us.gas.share)} of average monthly take-home pay in the US and {share(eu.gas.share)} in the EU, where it runs from {share(least.gas.share)} in {least.name} to {share(most.gas.share)} in {most.name}.</p></div>
+    <ChartCard
+      id="tank-world"
+      title="Share of monthly pay by country, worldwide"
+      description={`Average pay is take-home pay in the US, the EU and other OECD countries, and before tax elsewhere. Median pay is before tax everywhere. The tank holds ${TANK_LITERS}\u00a0liters in every country.`}
+      tabs={[
+        { label: 'Chart', content: <TankMap rows={world} /> },
+        { label: 'Tabular data', short: 'Tabular', content: <ShowMore total={world.length} initial={20} step={100} noun="countries">{(n) => <DataTable rows={world.slice(0, n)} rowKey={(r) => r.code} columns={[
+          { key: 'name', header: 'Country', render: (r) => r.name },
+          { key: 'average', header: 'Average pay', align: 'right', render: (r) => worldShare(r.average.share) },
+          { key: 'median', header: 'Median pay', align: 'right', render: (r) => (r.median ? worldShare(r.median.share) : '–') },
+          { key: 'basis', header: 'Average pay used', align: 'right', hideBelow: 'sm', render: (r) => payBasis(r.average) },
+        ]} />}</ShowMore> },
+        { label: 'Download', content: <><p className="download-intro">The cost of a tank of gas as a share of average pay in {world.length} countries and of median pay in {world.filter((r) => r.median).length}, with the kind and year of the pay figure, as a CSV file.</p><Download file="full-tank-share-of-pay-world.csv" common={page.common} /></> },
+      ]}
+      footer={<p className="chart-note">Gas prices outside the US and the EU: <a href={w.openvan} target="_blank" rel="noreferrer">OpenVan.camp</a>, CC BY 4.0, {dateLabel(w.priceDate)}.</p>}
+    />
+    <ChartCard
+      id="tank-share"
+      title="Share of monthly take-home pay, US and EU"
+      date={`Average prices, ${dateLabel(from)} to ${dateLabel(to)}`}
+      tabs={[
+        { label: 'Gas', content: <ValueBars rows={shares('gas')} colour={SERIES_COLOURS[0]} format={share} /> },
+        { label: 'Diesel', content: <ValueBars rows={shares('diesel')} colour={SERIES_COLOURS[0]} format={share} /> },
+        { label: 'Tabular data', short: 'Tabular', content: <DataTable rows={rows} rowKey={(r) => r.code} columns={[
+          { key: 'name', header: 'Country', render: (r) => r.name },
+          { key: 'gas', header: 'Gas', align: 'right', render: (r) => share(r.gas.share) },
+          { key: 'diesel', header: 'Diesel', align: 'right', render: (r) => share(r.diesel.share) },
+          { key: 'gasTank', header: 'Tank of gas', align: 'right', hideBelow: 'sm', render: (r) => amount(r, r.gas.tank) },
+          { key: 'dieselTank', header: 'Tank of diesel', align: 'right', hideBelow: 'sm', render: (r) => amount(r, r.diesel.tank) },
+          { key: 'pay', header: 'Monthly pay', align: 'right', hideBelow: 'sm', render: (r) => amount(r, r.pay) },
+        ]} /> },
+        { label: 'Download', content: <><p className="download-intro">Take-home pay, and the cost and share of pay of a tank of gas and of diesel, for the US, the EU and its 27 countries, as a CSV file.</p><Download file="full-tank-share-of-pay.csv" common={page.common} /></> },
+      ]}
+    />
+    <ChartCard
+      id="tank-pay"
+      title="Take-home pay and the price of a full tank in EU countries"
+      description={`Pay differs more than fuel prices do. It runs from ${amount(low, low.pay)} a month in ${low.name} to ${amount(high, high.pay)} in ${high.name}, a tank of gas from ${amount(cheap, cheap.gas.tank)} in ${cheap.name} to ${amount(dear, dear.gas.tank)} in ${dear.name}. Both charts list countries by the share of pay a tank takes, lowest first.`}
+      tabs={[
+        { label: 'Monthly pay', content: <ValueBars rows={euros((r) => r.pay)} colour={SERIES_COLOURS[0]} format={(v) => amount({}, v)} /> },
+        { label: 'Full tank', content: <ValueBars rows={euros((r) => r.gas.tank)} colour={SERIES_COLOURS[0]} format={(v) => amount({}, v)} /> },
+      ]}
+    />
+    <section className="insight-notes">
+      <SectionHeading>About the data</SectionHeading>
+      <ul>
+        <li>Pay is for a single person without children on the average full-time wage in {p.year}, after income tax and social contributions. Average pay is above what the typical worker earns.</li>
+        <li>US pay comes from the OECD and EU pay from Eurostat, which use the same definition but separate models. Health insurance premiums are not deducted from US pay.</li>
+        <li>US and EU prices are national averages at the pump including taxes, over the latest four weeks that every country has reported.</li>
+        <li>On the world map, average pay outside the OECD and the EU, and median pay everywhere, covers all employees, part-time workers included. Surveys differ between countries, so compare the bands, not the decimals.</li>
+        <li>Prices are divided by pay in the same currency. Pay from {w.oldest} to {w.payYear - 1} is raised with consumer prices to {w.payYear}.</li>
+        <li>Prices on the map are for standard gasoline at the pump. Cheaper rationed fuel is not counted, except in Malaysia, where citizens pay a fixed price.</li>
+        <li>Gas is regular in the US and Euro-super 95, the standard grade, in the EU.</li>
+        <li>The tank is the same size everywhere. The chart does not show how much people drive or how much fuel their cars use.</li>
+        <li>Sources: EIA <a href="https://www.eia.gov/petroleum/gasdiesel/" target="_blank" rel="noreferrer">weekly fuel prices</a>, European Commission <a href="https://energy.ec.europa.eu/data-and-analysis/weekly-oil-bulletin_en" target="_blank" rel="noreferrer">Weekly Oil Bulletin</a>, Eurostat <a href={p.eurostatPage} target="_blank" rel="noreferrer">net earnings</a>, OECD <a href={p.oecdPage} target="_blank" rel="noreferrer">Taxing Wages</a>, ILO <a href={w.ilo} target="_blank" rel="noreferrer">earnings</a>, OpenVan.camp, and national statistics offices for pay in Russia, South Africa, Kenya and Malaysia.</li>
+      </ul>
+    </section>
+  </>;
+}
+
+const INSIGHT_VIEWS = { 'full-tank-share-of-pay': FullTankInsight, 'largest-electricity-source-by-state': StateGenerationInsight, 'nuclear-power-by-country': NuclearInsight, 'energy-inflation-2026': EnergyInflationInsight, 'world-energy-by-source': WorldEnergyInsight, 'fossil-co2-2026': FossilCo2Insight, 'data-center-grid-costs': DataCenterGridInsight, 'car-fuel-costs': CarFuelInsight, 'pjm-power-prices': PjmPricesInsight, 'investor-owned-utilities': UtilityOwnershipInsight, 'gold-top-export': GoldExportsInsight, 'eu-oil-gas-imports': EuImportsInsight, 'fuel-minutes-of-work': FuelWorkInsight };
 function Insight({ page }) {
   if (page.unavailable) return <><div className="title-block"><h1 className="dk-h1">{page.title}</h1><p className="lede">The data behind this chart is not available at the moment.</p></div><p><a href={`${BASE}/insights`}>All insights</a></p></>;
   const View = INSIGHT_VIEWS[page.slug];

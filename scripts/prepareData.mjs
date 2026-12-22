@@ -12,8 +12,10 @@ import { ENERGY_BURDEN, GRID_COSTS, GRID_COSTS_STUDY, PJM_ZONE_COSTS } from '../
 import { CO2_2026_FUELS, CO2_2026_REGIONS, CO2_ROWS, CO2_STUDY } from '../src/co2Emissions.mjs';
 import { USEFUL_HISTORY, USEFUL_KEYS, USEFUL_SCENARIOS, USEFUL_STUDY } from '../src/usefulEnergy.mjs';
 import { GENERATION_KEYS, GENERATION_PERIODS, GENERATION_STATES, GENERATION_STUDY, GENERATION_US } from '../src/stateGeneration.mjs';
-import { countLeads } from '../src/GenerationMap.jsx';
 import { NUCLEAR_COUNTRIES, NUCLEAR_STUDY, NUCLEAR_WORLD } from '../src/nuclearPower.mjs';
+import { TANK_LITERS, tankCosts } from '../src/fullTank.mjs';
+import { WORLD_MEDIAN, WORLD_STUDY, WORLD_TANK } from '../src/worldTank.mjs';
+import { MONTHLY_PAY, PAY_STUDY } from '../src/takeHomePay.mjs';
 
 const root = resolve(import.meta.dirname, '..');
 // The dataset pipeline lives outside this repository; point ENERGY_DATASET_DIR at its folder (a local .env works).
@@ -67,6 +69,7 @@ const INSIGHT_META = {
   'eu-oil-gas-imports': { published: '2026-12-11', format: 'chart', title: "Where the EU's oil and gas come from" },
   'nuclear-power-by-country': { published: '2026-12-14', format: 'chart' },
   'largest-electricity-source-by-state': { published: '2026-12-21', format: 'chart' },
+  'full-tank-share-of-pay': { published: '2026-12-22', format: 'chart', title: 'Cost of a full tank as a share of take-home pay' },
 };
 const insightPage = (slug, body) => {
   const meta = INSIGHT_META[slug];
@@ -1054,6 +1057,45 @@ if (euImports) {
   for (const s of [...GENERATION_STATES, { name: 'United States', rows: GENERATION_US }]) s.rows.forEach((r, i) => lines.push([s.name, GENERATION_PERIODS[i] === 'latest' ? `12 months to ${GENERATION_STUDY.through}` : GENERATION_PERIODS[i], ...r].join(',')));
   await writeFile(join(out, `downloads/${slug}.csv`), lines.join('\n') + '\n');
 }
+// What a full tank costs as a share of a month's take-home pay, in the US and every EU country: this export's weekly
+// pump prices over yearly pay from src/takeHomePay.mjs.
+const fullTank = (() => {
+  const fuel = (key, usId) => {
+    const prices = Object.fromEntries([['US', points.get(usId)], ...defs.filter((d) => d.source === 'ec-oil' && d.id.endsWith(`.${key}`)).map((d) => [d.geoCode, points.get(d.id)])]);
+    // Every country with pay needs a price; a partial list would change who is highest and lowest.
+    return Object.keys(MONTHLY_PAY).every((c) => prices[c]?.length) ? tankCosts(prices, MONTHLY_PAY) : null;
+  };
+  const gas = fuel('euro95', 'eia-pet:EMM_EPMR_PTE_NUS_DPG.W'), diesel = fuel('diesel', 'eia-pet:EMD_EPD2D_PTE_NUS_DPG.W');
+  if (!gas || !diesel || gas.to !== diesel.to || gas.from !== diesel.from) return null;
+  const name = (code) => (code === 'US' ? 'United States' : defs.find((d) => d.id === `ec-oil:${code}.euro95`).geoName);
+  // Shares keep four decimals: the page rounds them once more to one, and 6.148 cut to 6.15 would print as 6.2.
+  const cost = (c) => ({ tank: round(c.tank, 2), share: round(c.share, 4) });
+  const rows = Object.entries(MONTHLY_PAY).map(([code, pay]) => ({ code, name: name(code), pay, gas: cost(gas.costs[code]), diesel: cost(diesel.costs[code]) })).sort((a, b) => a.gas.share - b.gas.share);
+  // The world map: the same gas figures for the US and the EU countries, and a fixed snapshot for the rest, each over
+  // average and over median pay. Greece is EL in EU data and GR on the map.
+  const over = (tank, pay) => round((tank / pay) * 100, 4);
+  const world = [
+    ...rows.filter((r) => r.code !== 'EU27_2020').map((r) => {
+      const code = r.code === 'EL' ? 'GR' : r.code, m = WORLD_MEDIAN[code];
+      return { code, name: r.name, average: { share: r.gas.share, basis: 'net', year: PAY_STUDY.year }, ...(m && { median: { share: over(r.gas.tank, m.pay), basis: 'gross', year: m.year } }) };
+    }),
+    ...WORLD_TANK.map((r) => ({
+      code: r.code, name: r.name,
+      average: { share: over(r.price * TANK_LITERS, r.average.pay), basis: r.average.basis, year: r.average.year },
+      ...(r.median && { median: { share: over(r.price * TANK_LITERS, r.median.pay), basis: 'gross', year: r.median.year } }),
+    })),
+  ].sort((a, b) => a.average.share - b.average.share);
+  return { study: PAY_STUDY, worldStudy: WORLD_STUDY, from: gas.from, to: gas.to, rows, world };
+})();
+if (fullTank) {
+  const slug = 'full-tank-share-of-pay', title = 'Cost of a full tank of gas as a share of monthly pay';
+  INSIGHTS.unshift({ slug, title, summary: 'What 60 liters of gas or diesel cost as a share of average monthly take-home pay, in the US and all 27 EU countries, with a world map.' });
+  await insightPage(slug, { title, tank: fullTank });
+  const lines = ['country,currency,monthly_take_home_pay,gas_tank_cost,gas_share_pct,diesel_tank_cost,diesel_share_pct', ...fullTank.rows.map((r) => [r.name, r.code === 'US' ? 'USD' : 'EUR', r.pay, r.gas.tank, round(r.gas.share, 2), r.diesel.tank, round(r.diesel.share, 2)].join(','))];
+  await writeFile(join(out, `downloads/${slug}.csv`), lines.join('\n') + '\n');
+  const world = ['country,gas_share_of_average_pay_pct,average_pay_basis,average_pay_year,gas_share_of_median_pay_pct,median_pay_year', ...fullTank.world.map((r) => [`"${r.name}"`, round(r.average.share, 1), r.average.basis === 'net' ? 'take-home' : 'before tax', r.average.year, r.median ? round(r.median.share, 1) : '', r.median?.year ?? ''].join(','))];
+  await writeFile(join(out, `downloads/${slug}-world.csv`), world.join('\n') + '\n');
+}
 // A published insight whose data is missing keeps its address and says so, rather than turning into a 404.
 for (const [slug, meta] of Object.entries(INSIGHT_META)) if (!INSIGHTS.some((i) => i.slug === slug)) {
   console.error(`Insight ${slug} has no data in this export; its page says so`);
@@ -1065,11 +1107,10 @@ await page('about', `${BASE}/about`, { kind: 'about', counts: { series: manifest
 // The newest insight, announced in a banner under the navigation on every other page until the date given. Decided
 // here at build time, so the prerendered page and the browser agree. The banner has its own text, about 50
 // characters with the number first, so it fits a phone in one or two lines; the page keeps the full title.
-const leads = (i) => countLeads(GENERATION_STATES, GENERATION_KEYS, i);
 const ANNOUNCE = {
-  slug: 'largest-electricity-source-by-state',
-  until: '2027-01-21',
-  text: `Coal is the top power source in ${leads(GENERATION_PERIODS.length - 1).coal} states, down from ${leads(0).coal} in ${GENERATION_STUDY.first}`,
+  slug: 'full-tank-share-of-pay',
+  until: '2027-01-22',
+  text: fullTank && 'Cost of a full tank as a share of pay, by country',
 };
 const announced = INSIGHTS.find((i) => i.slug === ANNOUNCE.slug);
 if (announced && ANNOUNCE.text && new Date().toISOString().slice(0, 10) <= ANNOUNCE.until) common.announce = { key: `insights/${announced.slug}`, href: announced.href ?? `${BASE}/insights/${announced.slug}`, title: ANNOUNCE.text };

@@ -129,6 +129,17 @@ if (nuclear) {
     figures: [['China', BLUE], ['Japan', ORANGE], ['Germany', ORANGE]].map(([name, colour]) => ({ value: signed(d(name)), label: name, colour })),
   });
 }
+const tank = load('full-tank-share-of-pay');
+if (tank) {
+  // The US, the EU average, the lowest and highest EU countries and the four largest, in the page's order.
+  const t = tank.tank, eu = t.rows.filter((r) => r.code !== 'US' && r.code !== 'EU27_2020');
+  const shown = new Set(['US', 'EU27_2020', 'DE', 'FR', 'IT', 'ES', eu[0].code, eu.at(-1).code]);
+  images.push({
+    out: join(data, 'og-full-tank-share-of-pay.png'), title: tank.title, source: 'EIA, European Commission, Eurostat, OECD',
+    key: `Cost of 60 liters of gas as a share of average monthly take-home pay, four weeks to ${dateLabel(t.to)}.`,
+    rows: t.rows.filter((r) => shown.has(r.code)).map((r) => ({ label: r.name, value: r.gas.share, text: `${r.gas.share.toFixed(1)}%`, colour: { US: ORANGE, EU27_2020: '#8a9195' }[r.code] ?? BLUE, strong: r.code === 'US' })),
+  });
+}
 // The card every other page shares, with this week's US prices.
 const { headlines: h } = JSON.parse(readFileSync(join(data, 'home.json'), 'utf8'));
 images.push({

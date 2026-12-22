@@ -141,6 +141,12 @@ function seo(page, path) {
     description = fit(155, `Natural gas is the largest source of electricity in ${now.gas} states and coal in ${now.coal}, down from ${then.coal} in ${p.first}. Map and full mix by state, from EIA data.`);
     crumbs.push({ name: 'Insights', url: `${SITE}/energy-prices/insights` }, { name: 'Largest electricity source by state', url: canonical });
     ld = [dataset(`Electricity generation by source and US state, yearly since ${p.first}`, description, { temporalCoverage: `${p.first}/${p.through}`, isBasedOn: [p.annual, p.monthly, p.seds], distribution: [{ '@type': 'DataDownload', encodingFormat: 'text/csv', contentUrl: `${absolute(dataPath)}/downloads/${page.slug}.csv` }] })];
+  } else if (page.kind === 'insight' && page.slug === 'full-tank-share-of-pay') {
+    const t = page.tank, at = (code) => `${t.rows.find((r) => r.code === code).gas.share.toFixed(1)}%`;
+    title = 'Cost of a Full Tank of Gas as a Share of Pay, by Country';
+    description = fit(155, `A 60-liter tank of gas takes ${at('US')} of average monthly take-home pay in the US and ${at('EU27_2020')} in the EU. Gas and diesel in 28 countries.`);
+    crumbs.push({ name: 'Insights', url: `${SITE}/energy-prices/insights` }, { name: 'Full tank as a share of pay', url: canonical });
+    ld = [dataset('Cost of a full tank of fuel as a share of monthly take-home pay, US and EU countries', description, { temporalCoverage: `${t.from}/${t.to}`, isBasedOn: ['https://www.eia.gov/petroleum/gasdiesel/', 'https://energy.ec.europa.eu/data-and-analysis/weekly-oil-bulletin_en', t.study.eurostatPage, t.study.oecdPage], distribution: [{ '@type': 'DataDownload', encodingFormat: 'text/csv', contentUrl: `${absolute(dataPath)}/downloads/full-tank-share-of-pay.csv` }] })];
   } else if (page.kind === 'insight' && page.slug === 'nuclear-power-by-country') {
     const n = page.nuclear, p = n.study, at = (name, y) => { const c = n.countries.find((r) => r.name === name); return c.twh[y - c.first]; };
     const d = (name) => Math.round(at(name, p.last) - at(name, n.base));
