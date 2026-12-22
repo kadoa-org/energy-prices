@@ -297,7 +297,10 @@ function Fuel({ page }) {
     <div className="hero detail-hero"><div><h1 className="dk-h1">{isUS ? fuel.title : `${fuel.title} in ${location.name}`}</h1><p className="lede">{fuelSentence(page)}</p><p className="dk-hint">{fuel.description}</p></div></div>
     <KeyFigures
       description={fuel.spot ? `${lines[0].grade} spot price, ${unit}.` : `${place}${fuel.grades.length > 1 ? `, ${gradeWord(lines[0].grade)}` : ''}, ${unit}.`}
-      context={isUS ? undefined : `${location.name}: ${format(h.value)} ${unit}, against a US average of ${format(usSummary.value)}.`}
+      context={(!isUS || page.related) && <>
+        {!isUS && `${location.name}: ${format(h.value)} ${unit}, against a US average of ${format(usSummary.value)}. `}
+        {page.related && <>Pump prices follow crude oil: <a href={fuelUrl(page.related.slug)}>{page.related.grade}</a> {format(page.related.summary.value)} {page.related.unit}, <ChangeTag value={page.related.summary.yearChange} size="small" /> on a year ago.</>}
+      </>}
       items={[
         { label: 'Latest', value: format(h.value), note: `${fuel.spot ? 'Week to' : 'Week of'} ${dateLabel(h.date)}` },
         { label: 'Past week', value: h.weekAgo ? <ChangeTag value={h.weekChange} /> : '–', note: h.weekAgo ? `From ${format(h.weekAgo[1])}` : 'No survey a week earlier' },
@@ -322,7 +325,7 @@ function Fuel({ page }) {
           <DataTable rows={dates.slice(0, visible)} columns={tableColumns} rowKey={(d) => d} empty="No weeks in this period." />
           {dates.length > visible && <div className="table-more"><Button onClick={() => setVisible((n) => n + 52)}>Show more</Button><span className="dk-hint">Showing {visible} of {number(dates.length)}</span></div>}
         </> },
-        { label: 'Download', content: <><p className="download-intro">Every week for every area and grade EIA surveys, as a CSV file.</p><Download file={`fuel-${fuel.slug}.csv`} common={common} /></> },
+        { label: 'Download', content: <><p className="download-intro">{page.monthly ? 'Every week for every area and grade EIA surveys, and monthly BLS prices by metro area since 2019, as a CSV file.' : 'Every week for every area and grade EIA surveys, as a CSV file.'}</p><Download file={`fuel-${fuel.slug}.csv`} common={common} /></> },
       ]}
       footer={<p className="chart-note">Source: <a href={fuel.slug === 'crude-oil' ? 'https://www.eia.gov/dnav/pet/pet_pri_spt_s1_w.htm' : fuel.seasonal ? 'https://www.eia.gov/petroleum/heatingoilpropane/' : 'https://www.eia.gov/petroleum/gasdiesel/'} target="_blank" rel="noreferrer">US Energy Information Administration</a>.</p>}
     />
@@ -339,10 +342,9 @@ function Fuel({ page }) {
     />}
     {page.survey && !stale && <StateSurvey survey={page.survey} eia={lines[0]} fuel={fuel} location={location} format={format} />}
     {page.surveys && <SurveyTable rows={page.surveys} fuel={fuel} format={format} />}
-    {page.related && <p className="related-link">Pump prices follow crude oil: <a href={fuelUrl(page.related.slug)}>{page.related.grade}</a> {format(page.related.summary.value)} {page.related.unit}, <ChangeTag value={page.related.summary.yearChange} size="small" /> on a year ago.</p>}
     {page.europe && <EuropeCard europe={page.europe} product={fuel.slug} common={common} />}
     {compare.length > 1 && <CompareAreas fuel={fuel} location={location} compare={compare} format={format} />}
-    {page.monthly && <MonthlyAreas monthly={page.monthly} fuel={fuel} common={common} />}
+    {page.monthly && <MonthlyAreas monthly={page.monthly} />}
   </>;
 }
 // A state's own survey beside EIA's. EIA stops in March; the state keeps going, some once or twice a month in summer, so
@@ -383,7 +385,7 @@ function SurveyTable({ rows, fuel, format }) {
 const STATE_NAMES = { CT: 'Connecticut', MA: 'Massachusetts', ME: 'Maine', NY: 'New York' };
 
 // BLS monthly averages for the metro areas and census divisions EIA's weekly survey leaves out.
-function MonthlyAreas({ monthly, fuel, common }) {
+function MonthlyAreas({ monthly }) {
   const [sort, setSort] = useState({ key: 'price', dir: 'desc' });
   const rows = [...monthly.rows].sort((a, b) => ((a[sort.key] ?? -Infinity) > (b[sort.key] ?? -Infinity) ? 1 : -1) * (sort.dir === 'asc' ? 1 : -1));
   const TYPE = { us: 'US', region: 'Region', division: 'Division', metro: 'Metro area' };
@@ -395,8 +397,6 @@ function MonthlyAreas({ monthly, fuel, common }) {
   ];
   return <Section title="Gas prices by metro area" hint={`Monthly average price in ${monthLabel(monthly.month)}, from the BLS consumer price survey.`}>
     <DataTable rows={rows} columns={columns} rowKey={(r) => r.id} sort={sort} onSort={(key) => setSort((x) => ({ key, dir: x.key === key && x.dir === 'desc' ? 'asc' : 'desc' }))} />
-    {/* The fuel's CSV carries these BLS series alongside EIA's weekly ones. */}
-    <p className="download-intro section-download">Monthly BLS prices for these areas since 2019 are in the {fuel.name.toLowerCase()} download. <Download file={`fuel-${fuel.slug}.csv`} common={common} /></p>
   </Section>;
 }
 
