@@ -1,5 +1,6 @@
 // Chart.js with only the pieces these charts use, registered once. Importing the whole library would pull in
 // bar, pie, radar and their controllers for two line charts.
+import { fixed } from './model.mjs';
 import { Chart, Filler, LineController, LineElement, LinearScale, PointElement, Tooltip } from 'chart.js';
 
 Chart.register(LineController, LineElement, PointElement, LinearScale, Tooltip, Filler);
@@ -36,7 +37,7 @@ Chart.defaults.maintainAspectRatio = false;
 Chart.defaults.responsive = true;
 
 export const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-export const money = (v) => (v >= 100 ? `$${Math.round(v)}` : `$${v.toFixed(v % 1 ? 2 : 0)}`);
+export const money = (v) => (v >= 100 ? `$${Math.round(v)}` : `$${fixed(v, v % 1 ? 2 : 0)}`);
 export const dayLabel = (t) => { const d = new Date(t); return `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]} ${d.getUTCFullYear()}`; };
 
 // A month-start tick list for a linear time axis. Chart.js's time scale needs a date adapter; the data is

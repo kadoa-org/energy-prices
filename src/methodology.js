@@ -4,7 +4,7 @@ export const METHODS = [
     title: "Limits",
     body: [
       "EIA publishes electricity and gas prices two to three months late, so the latest months are missing.",
-      "Rate cases cover only California, Colorado, New York and Oregon. Heating surveys cover four Northeast states, October to March.",
+      "Rate cases cover only California, Colorado, New York and Oregon. EIA surveys heating fuels from October to March. Connecticut, Maine, Massachusetts and New York run their own surveys, some of them less often in summer.",
       "Rate cases and surveys are read from web pages and can contain extraction errors. Check the linked source before relying on one.",
     ],
   },
@@ -21,7 +21,7 @@ export const METHODS = [
   },
   {
     title: "Utilities",
-    body: "Utility figures come from EIA-861M and cover utilities with 10,000 or more homes. In retail-choice states such as Texas, Massachusetts and Ohio, they cover only a fraction of homes.",
+    body: "Utility figures come from EIA-861M and cover utilities with 10,000 or more homes. In retail-choice states such as Texas, Massachusetts and Ohio, they cover only a fraction of homes. When EIA leaves a utility's month blank, its 12-month figures and the years they are compared with leave that month out, and the page names it.",
   },
   {
     title: "Rate cases",

@@ -1,10 +1,11 @@
-// Builds the site's data files from the energy pipeline export: one JSON file per page and gzipped CSV downloads.
-import { createReadStream } from 'node:fs';
-import { copyFile, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+// Builds the site's data files from the energy pipeline export: one JSON file per page and CSV downloads.
+import { createReadStream, createWriteStream } from 'node:fs';
+import { copyFile, mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
-import { createGunzip, gzipSync } from 'node:zlib';
-import { BASE, addDays, addMonths, money, monthLabel, monthlySummary, pct, slugify, trailingMean, trailingPrice, weeklySummary } from '../src/model.mjs';
+import { pipeline } from 'node:stream/promises';
+import { createGunzip } from 'node:zlib';
+import { BASE, addDays, addMonths, blankMonths, cents, money, monthLabel, monthlySummary, pct, slugify, trailingMean, trailingPrice, weeklySummary } from '../src/model.mjs';
 import { utilityName } from '../src/names.mjs';
 import { CAR_LISTS, CAR_SALES_PERIOD, MILES_A_YEAR, carCosts } from '../src/cars.mjs';
 import { ENERGY_BURDEN, GRID_COSTS, GRID_COSTS_STUDY, PJM_ZONE_COSTS } from '../src/gridCosts.mjs';
@@ -48,8 +49,31 @@ const pages = [];
 // carries (the banner for the newest insight) can come from analysis that runs after the first pages.
 const queued = [];
 const COMMON = '"__common__"';
-const page = async (key, path, body) => { pages.push({ key, path }); queued.push([key, JSON.stringify({ key, ...body, common: '__common__' })]); };
-const csv = (rows) => gzipSync(['date,series_id,area,product,measure,unit,value', ...rows.map((r) => r.map((v) => (/[",\n]/.test(String(v)) ? `"${String(v).replaceAll('"', '""')}"` : v)).join(','))].join('\n') + '\n');
+// A page is kept out of search (noindex, and out of the sitemap) when it has no current figure to offer: its newest one is
+// more than a year behind the newest of its kind, or a utility has no yearly price. It stays online for its links.
+const page = async (key, path, body, { noindex = false } = {}) => { pages.push({ key, path, ...(noindex ? { noindex } : {}) }); queued.push([key, JSON.stringify({ key, ...body, common: '__common__' })]); };
+// Every published insight, by the day it went live and what it is for the Kadoa insights hub. An address listed here is
+// never dropped: when an insight's data is missing, its page says so (see the end of the insights below).
+const INSIGHT_META = {
+  'fuel-minutes-of-work': { published: '2026-10-10', format: 'chart', title: 'Minutes of work to buy a gallon of gas or diesel' },
+  'gold-top-export': { published: '2026-10-18', format: 'chart', title: 'US gold exports against oil and pharmaceuticals' },
+  'investor-owned-utilities': { published: '2026-10-23', format: 'research', title: 'Electricity prices by utility owner' },
+  'pjm-power-prices': { published: '2026-10-23', format: 'research', title: 'Home power prices on the PJM grid' },
+  'car-fuel-costs': { published: '2026-10-25', format: 'research', title: "What fuel costs in America's best-selling cars" },
+  'data-center-grid-costs': { published: '2026-11-15', format: 'research' },
+  'fossil-co2-2026': { published: '2026-11-22', format: 'chart' },
+  'world-energy-by-source': { published: '2026-12-05', format: 'research' },
+  'energy-inflation-2026': { published: '2026-12-11', format: 'chart' },
+  'eu-oil-gas-imports': { published: '2026-12-11', format: 'chart', title: "Where the EU's oil and gas come from" },
+  'nuclear-power-by-country': { published: '2026-12-14', format: 'chart' },
+  'largest-electricity-source-by-state': { published: '2026-12-21', format: 'chart' },
+};
+const insightPage = (slug, body) => {
+  const meta = INSIGHT_META[slug];
+  if (!meta) throw new Error(`Insight ${slug} has no entry in INSIGHT_META`);
+  return page(`insights/${slug}`, `${BASE}/insights/${slug}`, { kind: 'insight', slug, published: meta.published, format: meta.format, ...body });
+};
+const csv = (rows) => ['date,series_id,area,product,measure,unit,value', ...rows.map((r) => r.map((v) => (/[",\n]/.test(String(v)) ? `"${String(v).replaceAll('"', '""')}"` : v)).join(','))].join('\n') + '\n';
 const csvRows = (ids) => ids.flatMap((id) => { const d = byId.get(id); return points.get(id).map(([date, v]) => [date, id, d.geoName, d.product, d.measure, d.unit, v]); });
 
 const lastWeek = defs.filter((d) => d.frequency === 'W').map((d) => points.get(d.id).at(-1)?.[0]).filter(Boolean).sort().at(-1);
@@ -138,7 +162,7 @@ const searchEntries = [];
 const fuelData = [];
 const dropped = [];
 // State heating surveys, collected with Kadoa. Their weeks match EIA's in winter (the same state offices run EIA's
-// survey), and four states keep surveying all year, region by region. Statewide figures sit beside EIA's on the state
+// survey), and four states also survey outside it, some less often in summer, region by region. Statewide figures sit beside EIA's on the state
 // page; every region is listed on the US page. A region whose last survey is three weeks older than the newest is
 // left out rather than shown as current.
 const surveyDefs = defs.filter((d) => d.source.startsWith('state-heating-') && d.measure === 'residential_price');
@@ -193,7 +217,7 @@ for (const fuel of FUELS) {
     }),
   } : null;
   const surveys = fuel.seasonal ? surveyRows(fuel.products[0][0]) : [];
-  await writeFile(join(out, `downloads/fuel-${fuel.slug}.csv.gz`), csv(csvRows([...locations.flatMap((l) => l.grades.map((g) => g.id)), ...monthlyDefs.map((d) => d.id), ...surveys.map((r) => r.id)])));
+  await writeFile(join(out, `downloads/fuel-${fuel.slug}.csv`), csv(csvRows([...locations.flatMap((l) => l.grades.map((g) => g.id)), ...monthlyDefs.map((d) => d.id), ...surveys.map((r) => r.id)])));
   const fuelMeta = { slug: fuel.slug, name: fuel.name, seo: fuel.seo, title: fuel.title, unit: fuel.unit, description: fuel.description, seasonal: !!fuel.seasonal, spot: fuel.measure === 'spot_price', grades: fuel.products.map(([, g]) => g) };
   const nav = locations.map((l) => ({ slug: l.slug, name: l.name, type: l.type }));
   // The matrix: every location and its latest price per grade, for the Compare areas table.
@@ -267,9 +291,9 @@ for (const { fuel, fuelMeta, locations, us, nav, compare, monthly, surveys } of 
       oilHistory: fuel.slug === 'crude-oil' && !l.slug ? oilHistory : null,
       europe: !l.slug ? (EUROPE[fuel.slug] ?? null) : null,
       surveys: l.slug ? null : surveys.length ? surveys : null, survey: l.type === 'state' ? stateSurvey(surveys, l.geoCode) : null,
-    });
+    }, { noindex: l.grades[0].summary.date < addDays(us.grades[0].summary.date, -365) });
     const v = l.grades[0].summary.value;
-    searchEntries.push({ group: 'Fuels', label: l.slug ? `${fuel.title} in ${l.name}` : `${fuel.title}, US`, hint: `${l.slug ? { padd: "Region", state: "State", city: "City" }[l.type] : "US average"}${fuelMeta.grades.length > 1 ? `, ${fuelMeta.spot ? l.grades[0].grade : l.grades[0].grade.toLowerCase()}` : ""}`, right: `$${v >= 100 ? v.toFixed(0) : v.toFixed(2)}`, href: `${BASE}/${key}` });
+    searchEntries.push({ group: 'Fuels', label: l.slug ? `${fuel.title} in ${l.name}` : `${fuel.title}, US`, hint: `${l.slug ? { padd: "Region", state: "State", city: "City" }[l.type] : "US average"}${fuelMeta.grades.length > 1 ? `, ${fuelMeta.spot ? l.grades[0].grade : l.grades[0].grade.toLowerCase()}` : ""}`, right: money(v, v >= 100 ? 0 : 2), href: `${BASE}/${key}` });
   }
 }
 await page('fuel', `${BASE}/fuel`, { kind: 'fuels', cards: fuelCards });
@@ -339,6 +363,8 @@ for (const d of defs.filter((x) => x.source === 'eia-861m')) {
   g.ids[d.measure] = d.id;
   utilityGroups.set(d.geoCode, g);
 }
+// The blank months' places in calendar 2019, the base year, counted back from its December.
+const skipIn2019 = (skip, end) => skip.map((i) => 12 - Number(addMonths(end, -i).slice(5, 7)));
 const utilitiesByState = new Map();
 for (const g of utilityGroups.values()) {
   const { residential_revenue: revId, residential_sales: salesId, residential_customers: custId } = g.ids;
@@ -350,11 +376,12 @@ for (const g of utilityGroups.values()) {
   const price = rev.filter(([d]) => salesAt.get(d) > 0).map(([d, r]) => [d, round((r / salesAt.get(d)) * 100, 2)]);
   const bill = rev.filter(([d]) => custAt.get(d) > 0).map(([d, r]) => [d, round((r * 1000) / custAt.get(d), 2)]);
   const use = sales.filter(([d]) => custAt.get(d) > 0).map(([d, k]) => [d, round((k * 1000) / custAt.get(d), 0)]);
-  const price12 = trailingPrice(rev, sales, end), bill12 = trailingMean(bill, end);
+  const skip = blankMonths([rev, sales, cust], end);
+  const price12 = trailingPrice(rev, sales, end, skip), bill12 = trailingMean(bill, end, skip);
   const u = {
     code: g.code, state: g.state, name: utilityName(g.raw), eiaName: g.raw, ownership: g.ownership, month: end, customers: cust.at(-1)[1],
-    price12: round(price12, 2), price12Change: round(pct(price12, trailingPrice(rev, sales, prior)), 2), priceSince2019: round(pct(price12, trailingPrice(rev, sales, baseEnd)), 2),
-    bill12: round(bill12, 2), bill12Change: round(pct(bill12, trailingMean(bill, prior)), 2), use12: round(trailingMean(use, end), 0),
+    price12: round(price12, 2), price12Change: round(pct(price12, trailingPrice(rev, sales, prior, skip)), 2), priceSince2019: round(pct(price12, trailingPrice(rev, sales, baseEnd, skipIn2019(skip, end))), 2),
+    bill12: round(bill12, 2), bill12Change: round(pct(bill12, trailingMean(bill, prior, skip)), 2), use12: round(trailingMean(use, end, skip), 0), missing: skip.map((i) => addMonths(end, -i)),
     history: { price, bill, use }, ids: [revId, salesId, custId],
   };
   const list = utilitiesByState.get(g.state) ?? [];
@@ -370,9 +397,9 @@ const utilityRow = ({ history, ids, ...u }) => u;
 for (const s of states) {
   const code = s.code;
   const ids = [elec('residential_price', code), derived('bill', code), derived('use', code), gasId(code)].filter(Boolean);
-  await writeFile(join(out, `downloads/electricity-${s.slug}.csv.gz`), csv(csvRows(ids)));
+  await writeFile(join(out, `downloads/electricity-${s.slug}.csv`), csv(csvRows(ids)));
   // Heating fuels EIA surveys in this state, for a link from its page.
-  const heating = FUELS.filter((f) => f.seasonal).filter((f) => defs.some((d) => d.product === f.products[0][0] && d.geoType === 'state' && d.geoCode === code)).map((f) => ({ slug: f.slug, name: f.name }));
+  const heating = FUELS.filter((f) => f.seasonal).filter((f) => fuelData.find((x) => x.fuel === f)?.locations.some((l) => l.type === 'state' && l.geoCode === code)).map((f) => ({ slug: f.slug, name: f.name, area: fuelData.find((x) => x.fuel === f).locations.find((l) => l.type === 'state' && l.geoCode === code).slug }));
   const rankPrice = 1 + states.filter((o) => o.price12 > s.price12).length;
   const rankBill = 1 + states.filter((o) => o.bill12 > s.bill12).length;
   const utilities = utilitiesByState.get(code) ?? [];
@@ -383,14 +410,14 @@ for (const s of states) {
   const ranked = utilities.filter((u) => u.price12 != null).sort((a, b) => b.price12 - a.price12);
   const stateRef = { name: s.name, slug: s.slug, code, month: s.month, price12: s.price12, bill12: s.bill12, use12: s.use12, price12Change: s.price12Change, priceSince2019: s.priceSince2019 };
   for (const u of utilities) {
-    await writeFile(join(out, `downloads/utility-${s.slug}-${u.slug}.csv.gz`), csv(csvRows(u.ids)));
+    await writeFile(join(out, `downloads/utility-${s.slug}-${u.slug}.csv`), csv(csvRows(u.ids)));
     await page(`electricity/${s.slug}/${u.slug}`, `${BASE}/electricity/${s.slug}/${u.slug}`, {
       kind: 'utility', utility: utilityRow(u), state: stateRef, coverage, rank: u.price12 == null ? null : 1 + ranked.findIndex((x) => x.code === u.code), utilityCount: ranked.length,
       history: u.history, stateHistory: { price: points.get(elec('residential_price', code)), bill: points.get(derived('bill', code)) },
-    });
+    }, { noindex: u.price12 == null || u.month < addMonths(lastMonth, -12) });
   }
-  searchEntries.push({ group: 'Electricity', label: `Electricity in ${s.name}`, hint: `State, ${money(s.bill12, 0)} a month`, right: `${s.price12.toFixed(1)}¢`, href: `${BASE}/electricity/${s.slug}` });
-  for (const u of utilities) if (u.price12 != null) searchEntries.push({ group: 'Utilities', label: u.name, hint: `${s.name}, ${money(u.bill12, 0)} a month`, right: `${u.price12.toFixed(1)}¢`, href: `${BASE}/electricity/${s.slug}/${u.slug}` });
+  searchEntries.push({ group: 'Electricity', label: `Electricity in ${s.name}`, hint: `State, ${money(s.bill12, 0)} a month`, right: cents(s.price12), href: `${BASE}/electricity/${s.slug}` });
+  for (const u of utilities) if (u.price12 != null) searchEntries.push({ group: 'Utilities', label: u.name, hint: `${s.name}, ${money(u.bill12, 0)} a month`, right: cents(u.price12), href: `${BASE}/electricity/${s.slug}/${u.slug}` });
   await page(`electricity/${s.slug}`, `${BASE}/electricity/${s.slug}`, {
     rateCases: rateCases.filter((c) => c.state === code).map(rateCaseRow),
     kind: 'state', state: (({ trend, ...rest }) => rest)(s), us: (({ trend, ...rest }) => rest)(us), rankPrice, rankBill, stateCount: states.length, heating, utilities: utilities.map(utilityRow), coverage,
@@ -439,8 +466,10 @@ const REGIONS = [['0000', 'US average'], ['0100', 'Northeast'], ['0200', 'Midwes
 const regions = REGIONS.map(([area, name]) => ({ name, items: Object.fromEntries(STAPLES.map(([code, label]) => { const id = `bls-ap:APU${area}${code.slice(7)}`; const list = points.get(id) ?? []; const base = list.find((p) => p[0] === FROM); const last = list.at(-1); return [label, base && last ? { price: last[1], change: round(pct(last[1], base[1]), 2) } : null]; })) }));
 
 // ── Home.
-const regionalPump = defs.filter((d) => d.product === 'gasoline_regular' && ['us', 'padd'].includes(d.geoType)).sort((a, b) => AREA_ORDER[a.geoType] - AREA_ORDER[b.geoType]).map((d) => {
-  const dieselId = find((x) => x.product === 'diesel' && x.geoCode === d.geoCode)?.id;
+// EIA's weekly survey only: BLS files a monthly US average under the same product.
+const weeklyPump = (product) => defs.filter((d) => d.source === 'eia-pet' && d.measure === 'retail_price' && d.product === product && ['us', 'padd'].includes(d.geoType));
+const regionalPump = weeklyPump('gasoline_regular').sort((a, b) => AREA_ORDER[a.geoType] - AREA_ORDER[b.geoType]).map((d) => {
+  const dieselId = weeklyPump('diesel').find((x) => x.geoCode === d.geoCode)?.id;
   return { area: d.geoName, geoCode: d.geoCode, gasoline: weeklySummary(points.get(d.id)), diesel: dieselId ? weeklySummary(points.get(dieselId)) : null };
 });
 const energyCpi = monthlySummary(series('bls-cpi:CUUR0000SA0E'));
@@ -462,16 +491,16 @@ await page('home', BASE, {
 const rateCaseStates = [...new Set(rateCases.map((c) => c.state))].map((code) => { const st = states.find((x) => x.code === code); return { code, name: st.name, slug: st.slug }; }).sort((a, b) => a.name.localeCompare(b.name));
 await page('rate-cases', `${BASE}/rate-cases`, { kind: 'rateCases', cases: rateCases.map(rateCaseRow), states: rateCaseStates });
 const caseCsv = ['state,case_id,service,utility,status,filed_date,decision_date,expected_decision,requested_usd_million,requested_percent,approved_usd_million,residential_bill_impact,case_url', ...rateCases.map((c) => [c.state, c.case_id, c.service, c.utility, c.status, c.filed_date, c.decision_date, c.expected_decision, c.requested_revenue_musd, c.requested_percent, c.approved_revenue_musd, c.residential_bill_impact, c.case_url].map((v) => (v == null ? '' : /[",\n]/.test(String(v)) ? `"${String(v).replaceAll('"', '""')}"` : v)).join(','))].join('\n') + '\n';
-await writeFile(join(out, 'downloads/rate-cases.csv.gz'), gzipSync(caseCsv));
+await writeFile(join(out, 'downloads/rate-cases.csv'), caseCsv);
 for (const c of rateCases) searchEntries.push({ group: 'Rate cases', label: `${c.utility} ${c.service === 'gas' ? 'gas' : 'electric'} rate case`, hint: `${c.state}, ${c.case_id}, ${c.status}`, href: `${BASE}/rate-cases?state=${c.state}` });
 // ── Insights: one page per analysis, so a link (Reddit, a newsletter) opens the chart with its own title.
 const INSIGHTS = [];
 if (fuelWork) {
   const l = fuelWork.latest;
   INSIGHTS.push({ slug: 'fuel-minutes-of-work', title: `Diesel costs ${Math.round(l.dieselMinutes)} minutes of work per gallon, gas ${Math.round(l.gasMinutes)}`, summary: 'Minutes of average US hourly pay to buy a gallon of diesel or regular gas, since 1994.' });
-  await page('insights/fuel-minutes-of-work', `${BASE}/insights/fuel-minutes-of-work`, { kind: 'insight', slug: 'fuel-minutes-of-work', title: INSIGHTS[0].title, work: fuelWork });
+  await insightPage('fuel-minutes-of-work', { title: INSIGHTS[0].title, work: fuelWork });
   const csv = ['month,diesel_usd_per_gallon,regular_gas_usd_per_gallon,average_hourly_earnings_usd,diesel_minutes_of_work,gas_minutes_of_work', ...fuelWork.rows.map((r) => [r.month, r.diesel, r.gas, r.pay, r.dieselMinutes, r.gasMinutes].join(','))].join('\n') + '\n';
-  await writeFile(join(out, 'downloads/fuel-minutes-of-work.csv.gz'), gzipSync(csv));
+  await writeFile(join(out, 'downloads/fuel-minutes-of-work.csv'), csv);
 }
 // Gold exports: US exports by Census end-use category (seasonally adjusted, $ million). Gold, crude oil and
 // pharmaceuticals have led the list in most months since 2020; the top category each month is taken over every
@@ -524,9 +553,9 @@ if (goldExports) {
       : `US gold exports were $${(goldExports.latest.gold / 1000).toFixed(1)}B in ${monthLabel(`${goldExports.latest.month}-01`)}`;
   // Newest first on the index.
   INSIGHTS.unshift({ slug, title, summary: 'US exports of gold against crude oil, pharmaceuticals and aircraft engines since 2020, over 12 months and month by month, by Census product category.' });
-  await page(`insights/${slug}`, `${BASE}/insights/${slug}`, { kind: 'insight', slug, title, gold: goldExports });
+  await insightPage(slug, { title, gold: goldExports });
   const csv = ['month,gold_usd_million,crude_oil_usd_million,pharmaceuticals_usd_million,aircraft_engines_usd_million,top_category,top_category_usd_million', ...goldExports.rows.map((r) => [r.month, r.gold, r.crude, r.pharma, r.engines ?? '', /[",]/.test(r.topLabel) ? `"${r.topLabel.replaceAll('"', '""')}"` : r.topLabel, r.topValue].join(','))].join('\n') + '\n';
-  await writeFile(join(out, `downloads/${slug}.csv.gz`), gzipSync(csv));
+  await writeFile(join(out, `downloads/${slug}.csv`), csv);
 }
 // Investor-owned against public and co-op utilities (EIA-861, annual, every utility on the full survey). The home
 // price is residential revenue over kWh sold on bundled service (supply and delivery from the same utility), the basis
@@ -697,7 +726,7 @@ if (utilityOwnership) {
   const o = utilityOwnership, slug = 'investor-owned-utilities';
   const title = `Investor-owned utilities charge ${Math.round(o.premium)}% more for electricity than public ones`;
   INSIGHTS.unshift({ slug, title, summary: `Average home electricity price at investor-owned utilities against public utilities and co-ops, by state and by utility, since ${o.rows[0].year}.` });
-  await page(`insights/${slug}`, `${BASE}/insights/${slug}`, { kind: 'insight', slug, title, ownership: o });
+  await insightPage(slug, { title, ownership: o });
   // Every group, the US and each state, every year: what EIA reports, and the price and bill derived from it.
   const groupIds = defs.filter((d) => d.source === 'eia-861' && d.geoType !== 'utility' && d.measure === 'residential_revenue');
   const lines = ['year,area,group,revenue_usd_thousand,sales_mwh,homes,price_cents_per_kwh,bill_usd_per_month'];
@@ -709,7 +738,7 @@ if (utilityOwnership) {
       lines.push([date.slice(0, 4), d.geoCode, d.ownership, rev, kwhs, homes ?? '', round((rev / kwhs) * 100, 2), homes ? round((rev * 1000) / homes / 12, 2) : ''].join(','));
     }
   }
-  await writeFile(join(out, `downloads/${slug}.csv.gz`), gzipSync(lines.join('\n') + '\n'));
+  await writeFile(join(out, `downloads/${slug}.csv`), lines.join('\n') + '\n');
 }
 // PJM's capacity price and home electricity prices (EIA state residential revenue and sales). PJM's auction price for
 // reserving power plants rose ninefold for the year from 1 June 2025. Its first year at that price, June 2025 to May
@@ -776,10 +805,10 @@ if (pjmPrices) {
   // Listed after the utility ownership insight, which stays the newest one.
   const after = INSIGHTS.findIndex((i) => i.slug === 'investor-owned-utilities') + 1;
   INSIGHTS.splice(after, 0, { slug, title, summary: 'Change in the average home electricity price by state in the first year of PJM\'s ninefold capacity price, June 2025 to May 2026.' });
-  await page(`insights/${slug}`, `${BASE}/insights/${slug}`, { kind: 'insight', slug, title, pjm: p });
+  await insightPage(slug, { title, pjm: p });
   const lines = ['state,name,grid,price_cents_kwh_jun2024_may2025,price_cents_kwh_jun2025_may2026,change_pct'];
   for (const r of p.rows) lines.push([r.code, /[",]/.test(r.name) ? `"${r.name}"` : r.name, { pjm: 'PJM', partial: 'partly PJM', other: 'not PJM' }[r.group], r.from, r.to, r.change].join(','));
-  await writeFile(join(out, `downloads/${slug}.csv.gz`), gzipSync(lines.join('\n') + '\n'));
+  await writeFile(join(out, `downloads/${slug}.csv`), lines.join('\n') + '\n');
 }
 // EIA's pump price region (PADD) for each state, by the names EIA gives the regions. West Coast states take the region
 // without California, which EIA surveys on its own.
@@ -844,10 +873,10 @@ if (carFuel) {
   const c = carFuel, slug = 'car-fuel-costs';
   const title = "How far $100 of fuel takes you in America's best-selling cars";
   INSIGHTS.unshift({ slug, title, summary: `Miles on $100 of fuel or home charging, and a month's fuel cost, in each version of the ${c.lists.top} best-selling US models and the ${c.lists.electric} best-selling electric ones.` });
-  await page(`insights/${slug}`, `${BASE}/insights/${slug}`, { kind: 'insight', slug, title, cars: c });
+  await insightPage(slug, { title, cars: c });
   const lines = ['make,model,sold_jan_sep_2026,fuel,epa_combined_mpg_or_kwh_per_100mi,epa_configurations,monthly_cost_usd,list'];
   for (const r of c.rows) for (const v of r.versions) lines.push([r.make, r.model, r.sold, v.fuel, v.use, v.configs, v.month, { electric: 'top electric', comparison: 'comparison' }[r.list] ?? 'top 25'].join(','));
-  await writeFile(join(out, `downloads/${slug}.csv.gz`), gzipSync(lines.join('\n') + '\n'));
+  await writeFile(join(out, `downloads/${slug}.csv`), lines.join('\n') + '\n');
 }
 // Data center grid costs: who caused the new power lines four grids approved in 2025, and who is billed for them, from
 // a Nature Energy study's source data (src/gridCosts.mjs). Shares are of each grid's total, and of the four together.
@@ -876,7 +905,7 @@ const gridCosts = (() => {
   const g = gridCosts, slug = 'data-center-grid-costs', b = (v) => `$${(v / 1000).toFixed(2)}B`, home = `https://www.kadoa.com/datacenter/insights/${slug}`;
   const title = 'Data centers raise energy burdens most in rural areas';
   INSIGHTS.unshift({ slug, href: home, title, summary: `How data centers' grid costs land on rural and lower-income households, whose new demand drove the cost of grid projects four US grids approved in ${g.year}, and who is charged for it, from a Nature Energy study.` });
-  await page(`insights/${slug}`, `${BASE}/insights/${slug}`, { kind: 'insight', slug, title, home, grid: g });
+  await insightPage(slug, { title, home, grid: g });
   const lines = ['grid,group,drove_usd_million,charged_usd_million'];
   for (const r of [g.all, ...g.grids]) for (const k of ['dataCenters', 'homes', 'other']) lines.push([r.grid ?? 'all four grids', { dataCenters: 'data centers', homes: 'homes', other: 'other new demand' }[k], r[k].caused, r[k].billed].join(','));
   lines.push('', 'pjm_utility_zone,charged_usd_million,projects_in_own_area_usd_million,projects_in_dominion_area_usd_million,projects_in_other_areas_usd_million');
@@ -884,16 +913,16 @@ const gridCosts = (() => {
   lines.push('', 'household_group,kind,energy_burden_increase_pp');
   for (const r of g.burden.byArea) lines.push([r.group, 'county area, rise in share of households over 6% of income on energy', r.increase].join(','));
   for (const r of g.burden.byIncome) lines.push([`income ${r.band} of local median`, 'rise in energy spending as share of income', r.increase].join(','));
-  await writeFile(join(out, `downloads/${slug}.csv.gz`), gzipSync(lines.join('\n') + '\n'));
+  await writeFile(join(out, `downloads/${slug}.csv`), lines.join('\n') + '\n');
 }
 {
   // Global fossil CO2 from the Global Carbon Budget 2026: a fixed annual series, not part of the energy export.
   const slug = 'fossil-co2-2026', now = CO2_ROWS.at(-1);
   const title = `Global fossil CO2 emissions are projected to fall ${Math.abs(now[2]).toFixed(1)}% in ${now[0]}`;
   INSIGHTS.unshift({ slug, title, summary: `Yearly change in global CO2 emissions from coal, oil, gas and cement since ${CO2_ROWS[0][0]}, and the ${now[0]} projection by region and fuel, from the Global Carbon Budget.` });
-  await page(`insights/${slug}`, `${BASE}/insights/${slug}`, { kind: 'insight', slug, title, co2: { study: CO2_STUDY, rows: CO2_ROWS, regions: CO2_2026_REGIONS, fuels: CO2_2026_FUELS } });
+  await insightPage(slug, { title, co2: { study: CO2_STUDY, rows: CO2_ROWS, regions: CO2_2026_REGIONS, fuels: CO2_2026_FUELS } });
   const lines = ['year,fossil_co2_billion_tonnes,change_on_year_before_pct,projected', ...CO2_ROWS.map(([y, v, c]) => [y, v, c, y === CO2_STUDY.projectionYear].join(','))];
-  await writeFile(join(out, `downloads/${slug}.csv.gz`), gzipSync(lines.join('\n') + '\n'));
+  await writeFile(join(out, `downloads/${slug}.csv`), lines.join('\n') + '\n');
 }
 {
   // World useful energy by source since 1880, the current year estimated, and published scenarios to 2050 on the same
@@ -902,14 +931,14 @@ const gridCosts = (() => {
   const words = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];
   const title = `World energy mix since 1880, and ${words[USEFUL_SCENARIOS.length] ?? USEFUL_SCENARIOS.length} scenarios to ${USEFUL_SCENARIOS[0].rows.at(-1)[0]}`;
   INSIGHTS.unshift({ slug, title, summary: `Useful energy from coal, oil, gas, nuclear, hydro, bioenergy, wind and solar every year since ${USEFUL_HISTORY[0][0]}, and ${USEFUL_SCENARIOS.length} scenarios from the IEA, bp and Way et al. to ${USEFUL_SCENARIOS[0].rows.at(-1)[0]}.` });
-  await page(`insights/${slug}`, `${BASE}/insights/${slug}`, { kind: 'insight', slug, title, useful: { study: USEFUL_STUDY, keys: USEFUL_KEYS, history: USEFUL_HISTORY, scenarios: USEFUL_SCENARIOS } });
+  await insightPage(slug, { title, useful: { study: USEFUL_STUDY, keys: USEFUL_KEYS, history: USEFUL_HISTORY, scenarios: USEFUL_SCENARIOS } });
   const kind = (y) => (y === USEFUL_STUDY.estimateYear ? 'estimate' : 'actual');
   const lines = [
     ['scenario', 'year', 'kind', ...USEFUL_KEYS.map((k) => `${k}_twh`)].join(','),
     ...USEFUL_HISTORY.map(([y, ...v]) => ['history', y, kind(y), ...v].join(',')),
     ...USEFUL_SCENARIOS.flatMap((sc) => sc.rows.map(([y, ...v]) => [sc.id, y, 'scenario', ...v].join(','))),
   ];
-  await writeFile(join(out, `downloads/${slug}.csv.gz`), gzipSync(lines.join('\n') + '\n'));
+  await writeFile(join(out, `downloads/${slug}.csv`), lines.join('\n') + '\n');
 }
 {
   // Monthly inflation with and without energy since the war with Iran began on 28 February 2026. Fixed at the
@@ -933,9 +962,9 @@ const gridCosts = (() => {
   const last = rows.at(-1);
   if (last.all.toFixed(1) !== '-0.1' || last.less.toFixed(1) !== '0.3') throw new Error(`energy-inflation-2026: title no longer matches the data (${last.all}, ${last.less})`);
   INSIGHTS.unshift({ slug, title, summary: 'Monthly change in US consumer prices with and without energy in 2026, since the war with Iran sent gasoline up 21% in March.' });
-  await page(`insights/${slug}`, `${BASE}/insights/${slug}`, { kind: 'insight', slug, title, cpi: { rows, year, pump, end: END } });
+  await insightPage(slug, { title, cpi: { rows, year, pump, end: END } });
   const csv = ['month,all_items_pct,all_items_less_energy_pct,energy_pct,gasoline_pct', ...rows.map((r) => [r.month, r.all, r.less, r.energy, r.gasoline].join(','))].join('\n') + '\n';
-  await writeFile(join(out, `downloads/${slug}.csv.gz`), gzipSync(csv));
+  await writeFile(join(out, `downloads/${slug}.csv`), csv);
 }
 // Where the EU's crude oil and gas come from (Eurostat imports by partner, the EU as a whole). Shares are of imports
 // from outside the EU: Eurostat's EU total also counts trade between members, almost none for crude but about a third
@@ -993,27 +1022,26 @@ const euImports = (() => {
 if (euImports) {
   const slug = 'eu-oil-gas-imports';
   const title = "Where the EU's oil and gas come from";
-    INSIGHTS.unshift({ slug, title, summary: 'Each country\'s share of the crude oil and natural gas the EU imports from outside the EU, every month since 2010, from Eurostat.' });
-  await page(`insights/${slug}`, `${BASE}/insights/${slug}`, { kind: 'insight', slug, title, imports: euImports });
+  INSIGHTS.unshift({ slug, title, summary: 'Each country\'s share of the crude oil and natural gas the EU imports from outside the EU, every month since 2010, from Eurostat.' });
+  await insightPage(slug, { title, imports: euImports });
   const lines = ['product,month,partner,partner_name,volume,unit,extra_eu_total'];
   for (const [key, unit] of [['crude', 'thousand_tonnes'], ['gas', 'million_m3']]) {
     const p = euImports[key], codes = Object.keys(p.rows[0]).filter((k) => /^[A-Z]{2}$/.test(k));
     for (const r of p.rows) for (const c of codes) lines.push([key, r.month, c, `"${p.names[c] ?? c}"`, r[c], unit, r.extra].join(','));
   }
-  await writeFile(join(out, `downloads/${slug}.csv.gz`), gzipSync(lines.join('\n') + '\n'));
+  await writeFile(join(out, `downloads/${slug}.csv`), lines.join('\n') + '\n');
 }
 {
   // Nuclear power generation by country since 1990, from Ember with EIA's US figures before 2000: a fixed annual
   // series in src/nuclearPower.mjs, not part of the energy export.
   const slug = 'nuclear-power-by-country', BASE_YEAR = 2010, last = NUCLEAR_STUDY.last;
   const title = `Nuclear power generation by country since ${NUCLEAR_STUDY.first}`;
-  // Last in this file and first on the index: the newest insight.
   INSIGHTS.unshift({ slug, title, summary: `Nuclear power generation in every country with reactors, each year since ${NUCLEAR_STUDY.first}: who added and who cut since ${BASE_YEAR}, and nuclear's share of each country's electricity in ${last}.` });
-  await page(`insights/${slug}`, `${BASE}/insights/${slug}`, { kind: 'insight', slug, title, nuclear: { study: NUCLEAR_STUDY, base: BASE_YEAR, countries: NUCLEAR_COUNTRIES, world: NUCLEAR_WORLD } });
+  await insightPage(slug, { title, nuclear: { study: NUCLEAR_STUDY, base: BASE_YEAR, countries: NUCLEAR_COUNTRIES, world: NUCLEAR_WORLD } });
   const lines = ['country,year,nuclear_generation_twh,share_of_generation_pct'];
   for (const c of NUCLEAR_COUNTRIES) c.twh.forEach((v, i) => { if (v != null) lines.push([`"${c.name}"`, c.first + i, v, c.share[i] ?? ''].join(',')); });
   for (const w of NUCLEAR_WORLD) lines.push(['World', w.year, w.twh, w.share].join(','));
-  await writeFile(join(out, `downloads/${slug}.csv.gz`), gzipSync(lines.join('\n') + '\n'));
+  await writeFile(join(out, `downloads/${slug}.csv`), lines.join('\n') + '\n');
 }
 {
   // Electricity generation by source and state since 1990, from EIA: a data module written by the datasets
@@ -1021,12 +1049,18 @@ if (euImports) {
   const slug = 'largest-electricity-source-by-state', title = 'United States of Energy: most produced type of electricity in each state';
   INSIGHTS.unshift({ slug, title, summary: `The source that generates the most electricity in each state, every year from ${GENERATION_STUDY.first} to ${monthLabel(`${GENERATION_STUDY.through}-01`)}, with each state's full mix and the electricity it trades with other states.` });
   const rows = GENERATION_STATES.map((s) => ({ ...s, slug: slugify(s.name) }));
-  await page(`insights/${slug}`, `${BASE}/insights/${slug}`, { kind: 'insight', slug, title, generation: { study: GENERATION_STUDY, keys: GENERATION_KEYS, periods: GENERATION_PERIODS, us: GENERATION_US, states: rows } });
+  await insightPage(slug, { title, generation: { study: GENERATION_STUDY, keys: GENERATION_KEYS, periods: GENERATION_PERIODS, us: GENERATION_US, states: rows } });
   const lines = [`state,period,${GENERATION_KEYS.map((k) => `${k}_gwh`).join(',')},small_scale_solar_in_solar_gwh`];
   for (const s of [...GENERATION_STATES, { name: 'United States', rows: GENERATION_US }]) s.rows.forEach((r, i) => lines.push([s.name, GENERATION_PERIODS[i] === 'latest' ? `12 months to ${GENERATION_STUDY.through}` : GENERATION_PERIODS[i], ...r].join(',')));
-  await writeFile(join(out, `downloads/${slug}.csv.gz`), gzipSync(lines.join('\n') + '\n'));
+  await writeFile(join(out, `downloads/${slug}.csv`), lines.join('\n') + '\n');
 }
-if (INSIGHTS.length) await page('insights', `${BASE}/insights`, { kind: 'insights', insights: INSIGHTS });
+// A published insight whose data is missing keeps its address and says so, rather than turning into a 404.
+for (const [slug, meta] of Object.entries(INSIGHT_META)) if (!INSIGHTS.some((i) => i.slug === slug)) {
+  console.error(`Insight ${slug} has no data in this export; its page says so`);
+  INSIGHTS.push({ slug, title: meta.title, summary: 'The data behind this chart is not available at the moment.' });
+  await insightPage(slug, { title: meta.title, unavailable: true });
+}
+await page('insights', `${BASE}/insights`, { kind: 'insights', insights: INSIGHTS.map((i) => ({ ...i, published: INSIGHT_META[i.slug].published, format: INSIGHT_META[i.slug].format })) });
 await page('about', `${BASE}/about`, { kind: 'about', counts: { series: manifest.series, rows: manifest.rows, states: states.length } });
 // The newest insight, announced in a banner under the navigation on every other page until the date given. Decided
 // here at build time, so the prerendered page and the browser agree. The banner has its own text, about 50
@@ -1039,6 +1073,12 @@ const ANNOUNCE = {
 };
 const announced = INSIGHTS.find((i) => i.slug === ANNOUNCE.slug);
 if (announced && ANNOUNCE.text && new Date().toISOString().slice(0, 10) <= ANNOUNCE.until) common.announce = { key: `insights/${announced.slug}`, href: announced.href ?? `${BASE}/insights/${announced.slug}`, title: ANNOUNCE.text };
+// Everything at once, plain and compressed, with the sizes for the links.
+const ALL = join(out, 'downloads/energy-prices.csv');
+await copyFile(join(dir, manifest.files.csv), `${ALL}.gz`);
+await pipeline(createReadStream(`${ALL}.gz`), createGunzip(), createWriteStream(ALL));
+const megabytes = async (file) => Math.max(1, Math.round((await stat(file)).size / 1e6));
+common.allData = { plainMb: await megabytes(ALL), gzipMb: await megabytes(`${ALL}.gz`) };
 const commonJson = JSON.stringify(common);
 for (const [key, json] of queued) {
   const file = join(out, `${key}.json`);
@@ -1058,7 +1098,6 @@ const pageEntries = [
   ...INSIGHTS.map((i) => ({ group: 'Insights', label: i.title, hint: i.summary, href: `${BASE}/insights/${i.slug}` })),
 ];
 await writeFile(join(out, 'search.json'), JSON.stringify([...pageEntries, ...searchEntries]));
-await copyFile(join(dir, manifest.files.csv), join(out, 'downloads/energy-prices.csv.gz'));
 await writeFile(join(out, 'routes.json'), JSON.stringify(pages));
 console.log(JSON.stringify({ discontinued: dropped }));
 console.log(JSON.stringify({ pages: pages.length, lastWeek, lastMonth, sourceRun: manifest.runId }));

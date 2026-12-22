@@ -22,6 +22,7 @@ import { CARS, FAST_CHARGING, FUEL_ORDER, UNITS, carCosts, carFullRange, carRang
 import { StapleChart, StapleRanking, ValueRanking, monthTime, stapleScales } from './StaplesChart';
 import { BASE, HOME, addDays, addMonths, cents, dataPath, dateLabel, money, monthLabel, number, pctLabel } from './model.mjs';
 import { priceText } from './format.mjs';
+import { electricitySentence, fuelSentence, homeSentence, missingNote, utilitySentence, weekText } from './headline.mjs';
 
 const REPO = 'https://github.com/kadoa-org/energy-prices';
 const stateUrl = (slug) => `${BASE}/electricity/${slug}`;
@@ -30,7 +31,9 @@ const OWNERSHIP = { 'Investor Owned': 'Investor-owned', Cooperative: 'Cooperativ
 const fuelUrl = (slug) => `${BASE}/fuel/${slug}`;
 const FUELS = [['gasoline', 'Gasoline'], ['diesel', 'Diesel'], ['heating-oil', 'Heating oil'], ['propane', 'Propane'], ['crude-oil', 'Crude oil']];
 const perGallon = (v) => money(v, v >= 100 ? 0 : 2);
-function Download({ file, common, children = 'Download CSV (gzip)' }) { return <a className="dk-btn" href={`${dataPath(common)}/downloads/${file}`} download>{children}</a>; }
+function Download({ file, common, children = 'Download CSV' }) { return <a className="dk-btn" href={`${dataPath(common)}/downloads/${file}`} download>{children}</a>; }
+// Everything on the site in one file: large as plain CSV, so the compressed one is offered beside it.
+function AllData({ common }) { const size = common.allData; return <div className="download-row"><Download file="energy-prices.csv" common={common}>All data, CSV ({size.plainMb} MB)</Download><Download file="energy-prices.csv.gz" common={common}>All data, gzip ({size.gzipMb} MB)</Download></div>; }
 function Change({ value }) {
   if (value === null || value === undefined) return <span className="dk-hint">No comparison</span>;
   const dir = value > 0 ? 'up' : value < 0 ? 'down' : '';
@@ -59,7 +62,7 @@ export function Loading({ error = false }) {
 function Headlines({ h }) {
   const week = `Week of ${dateLabel(h.gasoline.date)}`;
   return <KeyFigures
-    context={`Prices are not adjusted for inflation. Consumer prices overall rose ${pctLabel(h.energyCpi.allItems)} in the year to ${monthLabel(h.energyCpi.month)}.`}
+    context={`Fuel prices are for the week of ${dateLabel(h.gasoline.date)}, electricity for the 12 months to ${monthLabel(h.electricity.date)}. Prices are not adjusted for inflation. Consumer prices overall rose ${pctLabel(h.energyCpi.allItems)} in the year to ${monthLabel(h.energyCpi.month)}.`}
     items={[
       { label: 'Regular gas', title: `EIA weekly retail price, US average, ${week}`, value: perGallon(h.gasoline.value), note: <><ChangeTag value={h.gasoline.yearChange} size="small" /> on a year ago</> },
       { label: 'Diesel', title: `EIA weekly retail price, US average, ${week}`, value: perGallon(h.diesel.value), note: <><ChangeTag value={h.diesel.yearChange} size="small" /> on a year ago</> },
@@ -97,7 +100,7 @@ function SinceBase({ staples, common }) {
       { label: 'Against inflation', short: 'Inflation', content: <StapleRanking ranking={staples.ranking} cpi={staples.cpi} from={monthLabel(`${staples.from}-01`)} /> },
       { label: 'By region', short: 'Regions', content: <><p className="dk-hint table-intro">Change since {monthLabel(`${staples.from}-01`)}, with the latest price under it.</p><DataTable rows={staples.regions} columns={regionColumns} rowKey={(r) => r.name} /></> },
       { label: 'Tabular data', short: 'Tabular', content: <DataTable rows={items} columns={columns} rowKey={(r) => r.name} /> },
-      { label: 'Download', content: <><p className="download-intro">The BLS price and CPI series behind this chart, with every other series on the site, as a gzipped CSV.</p><Download file="energy-prices.csv.gz" common={common}>Download all data (CSV, gzip)</Download></> },
+      { label: 'Download', content: <><p className="download-intro">The BLS price and CPI series behind this chart, with every other series on the site.</p><AllData common={common} /></> },
     ]}
     footer={<p className="chart-note">Source: <a href="https://www.bls.gov/cpi/factsheets/average-prices.htm" target="_blank" rel="noreferrer">BLS average prices</a> and <a href="https://www.bls.gov/cpi/" target="_blank" rel="noreferrer">Consumer Price Index</a>, US city average. Not adjusted for inflation.</p>}
   />;
@@ -117,7 +120,7 @@ function Pump({ pump, common }) {
     tabs={[
       { label: 'Chart', content: <LineChart series={[{ label: 'Regular gas', points: pump.gasoline }, { label: 'Diesel', points: pump.diesel, colour: SERIES_COLOURS[1] }]} format={perGallon} yTitle="Price a gallon" label={`Weekly US retail gasoline and diesel prices since ${monthLabel(pump.gasoline[0][0])}. Regular gasoline was ${perGallon(pump.gasoline.at(-1)[1])} and diesel ${perGallon(pump.diesel.at(-1)[1])} in the week of ${dateLabel(last)}.`} /> },
       { label: 'By region', short: 'Regions', content: <><p className="dk-hint table-intro">Latest week, with the change on a year ago under each price.</p><DataTable rows={pump.rows} columns={columns} rowKey={(r) => r.geoCode} /></> },
-      { label: 'Download', content: <><p className="download-intro">Every week for every area and grade EIA surveys, as gzipped CSVs.</p><div className="download-row"><Download file="fuel-gasoline.csv.gz" common={common}>Gasoline CSV (gzip)</Download><Download file="fuel-diesel.csv.gz" common={common}>Diesel CSV (gzip)</Download></div></> },
+      { label: 'Download', content: <><p className="download-intro">Every week for every area and grade EIA surveys, as CSV files.</p><div className="download-row"><Download file="fuel-gasoline.csv" common={common}>Gasoline CSV</Download><Download file="fuel-diesel.csv" common={common}>Diesel CSV</Download></div></> },
     ]}
     footer={<p className="chart-note">Source: <a href="https://www.eia.gov/petroleum/gasdiesel/" target="_blank" rel="noreferrer">EIA Gasoline and Diesel Fuel Update</a>. <a href={fuelUrl('gasoline')}>Gasoline by area</a> · <a href={fuelUrl('diesel')}>Diesel by area</a></p>}
   />;
@@ -169,13 +172,13 @@ function StatesCard({ states, us, month, common, full = false, usTrend, cpi, usS
       { label: 'Chart', content: <ShowMore total={ranked.length} initial={15} noun="states">{(n) => <ValueRanking rows={ranked.slice(0, n).map((s) => ({ name: s.name, value: s.price12, href: stateUrl(s.slug) }))} average={us.price12} averageLabel="US average" format={cents} />}</ShowMore> },
       usTrend && { label: 'Since 2019', content: <StateTrends states={states} usTrend={usTrend} /> },
       { label: 'Tabular data', short: 'Tabular', content: <ShowMore total={sorted.length} initial={15} noun="states">{(n) => <DataTable rows={sorted.slice(0, n)} columns={columns} rowKey={(r) => r.slug} sort={sort} onSort={(key) => setSort((s) => ({ key, dir: s.key === key && s.dir === 'desc' ? 'asc' : 'desc' }))} />}</ShowMore> },
-      { label: 'Download', content: <><p className="download-intro">Monthly residential price, average bill and use for every state, with natural gas prices, as a gzipped CSV.</p><Download file="energy-prices.csv.gz" common={common}>Download all data (CSV, gzip)</Download></> },
+      { label: 'Download', content: <><p className="download-intro">Monthly residential price, average bill and use for every state, with natural gas prices.</p><AllData common={common} /></> },
     ]}
   />;
 }
 function Overview({ page }) {
   return <>
-    <div className="title-block"><h1 className="dk-h1">US Energy Price Monitor</h1><p className="lede">Weekly US fuel prices and monthly electricity prices, from EIA and BLS.</p></div>
+    <div className="title-block"><h1 className="dk-h1">US Energy Price Monitor</h1><p className="lede">{homeSentence(page.headlines)} Homes paid {cents(page.headlines.electricity.price12)} a kWh for electricity over the 12 months to {monthLabel(page.headlines.electricity.date)}.</p></div>
     <Headlines h={page.headlines} />
     <SinceBase staples={page.staples} common={page.common} />
     <Pump pump={page.pump} common={page.common} />
@@ -206,11 +209,11 @@ function FuelNav({ current }) {
 }
 function FuelIndex({ page }) {
   return <>
-    <div className="title-block"><h1 className="dk-h1">Fuel prices</h1><p className="lede">Weekly US prices for road and heating fuels, from EIA.</p></div>
+    <div className="title-block"><h1 className="dk-h1">Fuel prices</h1><p className="lede">{fuelSentence({ fuel: page.cards[0], location: { slug: null }, lines: [{ grade: 'Regular', summary: page.cards[0].summary }] })}</p><p className="dk-hint">Weekly US prices for road and heating fuels, from EIA.</p></div>
     <ul className="fuel-cards">
       {page.cards.map((c) => <li className="fuel-card" key={c.slug}>
         <h2 className="fuel-card__title"><a href={fuelUrl(c.slug)}>{c.title}</a></h2>
-        <p className="fuel-card__desc">{c.spot ? `${c.grades[0]} spot price` : `US average${c.grades.length > 1 ? `, ${gradeWord(c.grades[0])}` : ''}`}, {c.unit}. Week of {dateLabel(c.summary.date)}.{c.seasonal ? ' Surveyed October to March.' : ''}</p>
+        <p className="fuel-card__desc">{c.spot ? `${c.grades[0]} spot price` : `US average${c.grades.length > 1 ? `, ${gradeWord(c.grades[0])}` : ''}`}, {c.unit}. {c.spot ? 'Week to' : 'Week of'} {dateLabel(c.summary.date)}.{c.seasonal ? ' Surveyed October to March.' : ''}</p>
         <p className="fuel-card__figure">{perGallon(c.summary.value)} {c.summary.yearAgo && <><ChangeTag value={c.summary.yearChange} size="small" /> <span className="fuel-card__note">on a year ago</span></>}</p>
         <LineChart compact series={[{ label: c.name, points: c.spark }]} format={perGallon} gapDays={c.seasonal ? 21 : 35} label={`${c.title}, US average, past year.`} />
         <p className="fuel-card__more">{c.areas > 1 ? `${c.areas} areas: regions, states and cities.` : c.grades.join(' and ')}</p>
@@ -291,25 +294,25 @@ function Fuel({ page }) {
     {/* The fuel tabs below already name the fuel, so only a state page gets breadcrumbs: its link back to the US page. */}
     {!isUS && <Breadcrumbs items={[{ label: 'Fuel prices', href: `${BASE}/fuel` }, { label: fuel.name, href: fuelUrl(fuel.slug) }, { label: location.name }]} />}
     <FuelNav current={fuel.slug} />
-    <div className="hero detail-hero"><div><h1 className="dk-h1">{isUS ? fuel.title : `${fuel.title} in ${location.name}`}</h1><p className="lede">{fuel.description}</p></div></div>
+    <div className="hero detail-hero"><div><h1 className="dk-h1">{isUS ? fuel.title : `${fuel.title} in ${location.name}`}</h1><p className="lede">{fuelSentence(page)}</p><p className="dk-hint">{fuel.description}</p></div></div>
     <KeyFigures
       description={fuel.spot ? `${lines[0].grade} spot price, ${unit}.` : `${place}${fuel.grades.length > 1 ? `, ${gradeWord(lines[0].grade)}` : ''}, ${unit}.`}
       context={isUS ? undefined : `${location.name}: ${format(h.value)} ${unit}, against a US average of ${format(usSummary.value)}.`}
       items={[
-        { label: 'Latest', value: format(h.value), note: `Week of ${dateLabel(h.date)}` },
+        { label: 'Latest', value: format(h.value), note: `${fuel.spot ? 'Week to' : 'Week of'} ${dateLabel(h.date)}` },
         { label: 'Past week', value: h.weekAgo ? <ChangeTag value={h.weekChange} /> : '–', note: h.weekAgo ? `From ${format(h.weekAgo[1])}` : 'No survey a week earlier' },
         { label: 'Past year', value: h.yearAgo ? <ChangeTag value={h.yearChange} /> : '–', note: h.yearAgo ? `From ${format(h.yearAgo[1])}` : 'No survey a year earlier' },
         { label: '12-month range', value: `${format(h.low[1])} to ${format(h.high[1])}`, note: 'Lowest and highest week' },
       ]}
     />
-    {stale && fuel.seasonal && <p className="dk-inset">EIA surveys {fuel.name.toLowerCase()} from October to March. These are the last figures of the winter of {Number(h.date.slice(0, 4)) - 1} to {h.date.slice(0, 4)}.{page.survey && <> {page.survey.publisher} surveys all year: {format(page.survey.summary.value)} {unit} in the week of {dateLabel(page.survey.summary.date)}.</>}</p>}
+    {stale && fuel.seasonal && <p className="dk-inset">EIA surveys {fuel.name.toLowerCase()} from October to March. These are the last figures of the winter of {Number(h.date.slice(0, 4)) - 1} to {h.date.slice(0, 4)}.{page.survey && <> {page.survey.publisher} also surveys in summer: {format(page.survey.summary.value)} {unit} in the week of {dateLabel(page.survey.summary.date)}.</>}</p>}
     {locations.length > 1 && <LocationFilter fuel={fuel} location={location} locations={locations} />}
     {page.survey && stale && <StateSurvey survey={page.survey} eia={lines[0]} fuel={fuel} location={location} format={format} />}
     <ChartCard
       id="chart-title"
       title={fuel.spot ? `${fuel.title}, ${fuel.grades.join(' and ')}` : `${fuel.title}, ${place}${byGrade ? ', by grade' : ''}`}
       description={page.cpi && range !== '365' ? `${monthlyView ? 'Monthly average' : 'Weekly price'}, ${unit}. The dashed line is the first ${byGrade ? `${lines[0].grade.toLowerCase()} ` : ''}price shown, grown with inflation.` : `${monthlyView ? 'Monthly average' : 'Weekly price'}, ${unit}.`}
-      date={`Up to and including the week of ${dateLabel(h.date)}`}
+      date={`Up to and including the ${weekText(fuel, h.date)}`}
       tabs={[
         { label: 'Chart', content: <>
           <div className="chart-filters"><FilterSelect value={range} options={RANGES} onChange={(v) => { setRange(v); setVisible(26); }} /></div>
@@ -319,7 +322,7 @@ function Fuel({ page }) {
           <DataTable rows={dates.slice(0, visible)} columns={tableColumns} rowKey={(d) => d} empty="No weeks in this period." />
           {dates.length > visible && <div className="table-more"><Button onClick={() => setVisible((n) => n + 52)}>Show more</Button><span className="dk-hint">Showing {visible} of {number(dates.length)}</span></div>}
         </> },
-        { label: 'Download', content: <><p className="download-intro">Every week for every area and grade EIA surveys, as a gzipped CSV.</p><Download file={`fuel-${fuel.slug}.csv.gz`} common={common} /></> },
+        { label: 'Download', content: <><p className="download-intro">Every week for every area and grade EIA surveys, as a CSV file.</p><Download file={`fuel-${fuel.slug}.csv`} common={common} /></> },
       ]}
       footer={<p className="chart-note">Source: <a href={fuel.slug === 'crude-oil' ? 'https://www.eia.gov/dnav/pet/pet_pri_spt_s1_w.htm' : fuel.seasonal ? 'https://www.eia.gov/petroleum/heatingoilpropane/' : 'https://www.eia.gov/petroleum/gasdiesel/'} target="_blank" rel="noreferrer">US Energy Information Administration</a>.</p>}
     />
@@ -342,7 +345,8 @@ function Fuel({ page }) {
     {page.monthly && <MonthlyAreas monthly={page.monthly} fuel={fuel} common={common} />}
   </>;
 }
-// A state's own weekly survey beside EIA's. EIA stops in March; the state keeps going, so the summer is only here.
+// A state's own survey beside EIA's. EIA stops in March; the state keeps going, some once or twice a month in summer, so
+// the summer is only here.
 function StateSurvey({ survey, eia, fuel, location, format }) {
   const from = addDays(survey.summary.date, -400);
   const series = [{ label: survey.publisher, points: survey.points, colour: SERIES_COLOURS[0] }, { label: 'EIA', points: eia.points, colour: SERIES_COLOURS[1] }];
@@ -353,11 +357,11 @@ function StateSurvey({ survey, eia, fuel, location, format }) {
   ];
   return <ChartCard
     id="survey-title"
-    title={`${fuel.name} in ${location.name}, all year`}
-    description={`${survey.publisher} surveys every week of the year. EIA surveys from October to March.`}
+    title={`${fuel.name} in ${location.name}, state survey`}
+    description={`${survey.publisher} also surveys outside the heating season, less often in some states. EIA surveys from October to March.`}
     date={`Up to and including the week of ${dateLabel(survey.summary.date)}`}
     tabs={[
-      { label: 'Chart', content: <LineChart series={series} from={from} to={survey.summary.date} format={format} yTitle={`Price ${fuel.unit}`} gapDays={21} label={`${fuel.name} in ${location.name}: ${format(survey.summary.value)} ${fuel.unit} in the week of ${dateLabel(survey.summary.date)}, from ${survey.publisher}.`} /> },
+      { label: 'Chart', content: <LineChart series={series} from={from} to={survey.summary.date} format={format} yTitle={`Price ${fuel.unit}`} gapDays={45} label={`${fuel.name} in ${location.name}: ${format(survey.summary.value)} ${fuel.unit} in the week of ${dateLabel(survey.summary.date)}, from ${survey.publisher}.`} /> },
       survey.regions.length > 0 && { label: 'By region', short: 'Regions', content: <DataTable rows={survey.regions} columns={columns} rowKey={(r) => r.id} /> },
     ]}
     footer={<p className="chart-note">Source: {survey.publisher}, collected with Kadoa. EIA figures from the US Energy Information Administration.</p>}
@@ -367,10 +371,11 @@ function SurveyTable({ rows, fuel, format }) {
   const columns = [
     { key: 'region', header: 'Area', render: (r) => <>{r.statewide ? STATE_NAMES[r.state] ?? r.state : r.region}<span className="cell-note">{r.statewide ? 'Statewide' : STATE_NAMES[r.state] ?? r.state}</span></> },
     { key: 'price', header: `Price ${fuel.unit}`, align: 'right', render: (r) => format(r.price) },
-    { key: 'weekChange', header: 'Past week', align: 'right', render: (r) => <Change value={r.weekChange} /> },
+    { key: 'date', header: 'Week of', align: 'right', render: (r) => dateLabel(r.date) },
+    { key: 'weekChange', header: 'Past week', align: 'right', hideBelow: 'sm', render: (r) => <Change value={r.weekChange} /> },
     { key: 'publisher', header: 'Survey', hideBelow: 'sm', render: (r) => r.publisher },
   ];
-  return <Section title="State surveys, all year" hint={`${[...new Set(rows.map((r) => r.publisher))].length} states survey ${fuel.name.toLowerCase()} every week, including summer. Week of ${dateLabel(rows[0].date)}.`}>
+  return <Section title="State surveys" hint={`${[...new Set(rows.map((r) => r.publisher))].length} states also run their own ${fuel.name.toLowerCase()} survey, by region. Each row shows its latest week.`}>
     <DataTable rows={rows} columns={columns} rowKey={(r) => r.id} />
     <p className="chart-note">Source: state energy offices, collected with Kadoa.</p>
   </Section>;
@@ -391,7 +396,7 @@ function MonthlyAreas({ monthly, fuel, common }) {
   return <Section title="Gas prices by metro area" hint={`Monthly average price in ${monthLabel(monthly.month)}, from the BLS consumer price survey.`}>
     <DataTable rows={rows} columns={columns} rowKey={(r) => r.id} sort={sort} onSort={(key) => setSort((x) => ({ key, dir: x.key === key && x.dir === 'desc' ? 'asc' : 'desc' }))} />
     {/* The fuel's CSV carries these BLS series alongside EIA's weekly ones. */}
-    <p className="download-intro section-download">Monthly BLS prices for these areas since 2019 are in the {fuel.name.toLowerCase()} download. <Download file={`fuel-${fuel.slug}.csv.gz`} common={common} /></p>
+    <p className="download-intro section-download">Monthly BLS prices for these areas since 2019 are in the {fuel.name.toLowerCase()} download. <Download file={`fuel-${fuel.slug}.csv`} common={common} /></p>
   </Section>;
 }
 
@@ -399,7 +404,7 @@ function MonthlyAreas({ monthly, fuel, common }) {
 function Electricity({ page }) {
   const ranked = [...page.states].sort((a, b) => b.price12 - a.price12);
   return <>
-    <div className="title-block"><h1 className="dk-h1">Electricity prices by state</h1><p className="lede">What US homes pay for electricity, and their average monthly bill, from EIA.</p></div>
+    <div className="title-block"><h1 className="dk-h1">Electricity prices by state</h1><p className="lede">{electricitySentence('the US', page.us)}</p></div>
     <KeyFigures
       context="Twelve-month figures, because bills rise and fall with the weather."
       items={[
@@ -410,8 +415,8 @@ function Electricity({ page }) {
       ]}
     />
     {page.usHistory && <>
-      <HistoryCard id="us-price-title" title="US electricity price" description="Average residential price a kilowatt-hour, by month, with the 12-month average." end={page.us.month} state={page.usHistory.price} stateName="Monthly" us={page.usHistory.price12} compareLabel="12-month average" format={(v) => `${v.toFixed(2)}¢`} axis={(v) => `${v}¢`} yTitle="Cents a kWh" columns="Cents a kWh" file="energy-prices.csv.gz" common={page.common} note={<>Source: <a href="https://www.eia.gov/electricity/monthly/" target="_blank" rel="noreferrer">EIA Electric Power Monthly</a>. Revenue over kilowatt-hours sold, including fixed charges.</>} downloadText="Every series on this site, including monthly US and state electricity figures, as a gzipped CSV." />
-      <HistoryCard id="us-bill-title" title="Average monthly electricity bill" description="What an average home pays a month, with the 12-month average." end={page.us.month} state={page.usHistory.bill} stateName="Monthly" us={page.usHistory.bill12} compareLabel="12-month average" format={(v) => money(v, 0)} yTitle="Dollars a month" columns="Bill" file="energy-prices.csv.gz" common={page.common} note={<>Source: <a href="https://www.eia.gov/electricity/monthly/" target="_blank" rel="noreferrer">EIA Electric Power Monthly</a>.</>} downloadText="Every series on this site, including monthly US and state electricity figures, as a gzipped CSV." />
+      <HistoryCard id="us-price-title" title="US electricity price" description="Average residential price a kilowatt-hour, by month, with the 12-month average." end={page.us.month} state={page.usHistory.price} stateName="Monthly" us={page.usHistory.price12} compareLabel="12-month average" format={(v) => `${v.toFixed(2)}¢`} axis={(v) => `${v}¢`} yTitle="Cents a kWh" columns="Cents a kWh" common={page.common} note={<>Source: <a href="https://www.eia.gov/electricity/monthly/" target="_blank" rel="noreferrer">EIA Electric Power Monthly</a>. Revenue over kilowatt-hours sold, including fixed charges.</>} downloadText="Every series on this site, including monthly US and state electricity figures." />
+      <HistoryCard id="us-bill-title" title="Average monthly electricity bill" description="What an average home pays a month, with the 12-month average." end={page.us.month} state={page.usHistory.bill} stateName="Monthly" us={page.usHistory.bill12} compareLabel="12-month average" format={(v) => money(v, 0)} yTitle="Dollars a month" columns="Bill" common={page.common} note={<>Source: <a href="https://www.eia.gov/electricity/monthly/" target="_blank" rel="noreferrer">EIA Electric Power Monthly</a>.</>} downloadText="Every series on this site, including monthly US and state electricity figures." />
     </>}
     <StatesCard states={page.states} us={page.us} month={page.us.month} common={page.common} full usTrend={page.us.trend} cpi={page.electricityCpi} usSince2019={page.us.priceSince2019} cpiTrend={page.electricityCpiTrend} />
     <UtilityChangeCard utilities={page.largest} us={page.us} cpi={page.electricityCpi} common={page.common} />
@@ -436,7 +441,7 @@ function UtilityChangeCard({ utilities, us, cpi, common }) {
         { key: 'since', header: 'Since 2019', align: 'right', render: (u) => pctLabel(u.priceSince2019) },
         { key: 'price', header: 'Price a kWh', align: 'right', render: (u) => cents(u.price12) },
       ]} />}</ShowMore> },
-      { label: 'Download', content: <><p className="download-intro">Every series on this site, including monthly revenue, sales and customers for each utility, as a gzipped CSV.</p><Download file="energy-prices.csv.gz" common={common} /></> },
+      { label: 'Download', content: <><p className="download-intro">Every series on this site, including monthly revenue, sales and customers for each utility.</p><AllData common={common} /></> },
     ]}
     footer={<p className="chart-note">Source: <a href="https://www.eia.gov/electricity/data/eia861m/" target="_blank" rel="noreferrer">EIA-861M</a> monthly utility sales and revenue; US average from <a href="https://www.eia.gov/electricity/monthly/" target="_blank" rel="noreferrer">EIA Electric Power Monthly</a>. In states with retail choice, the price for homes that buy their power from the utility.</p>}
   />;
@@ -472,7 +477,7 @@ function EuropeCard({ europe, product: fixed, common, id = 'europe-title' }) {
         { key: 'since2019', header: 'Since 2019', align: 'right', render: (r) => pctLabel(r.since2019) },
         { key: 'price', header: 'Price', align: 'right', render: (r) => r.price },
       ]} /></> },
-      { label: 'Download', content: <><p className="download-intro">Every series on this site, including the European prices, as a gzipped CSV.</p><Download file="energy-prices.csv.gz" common={common} /></> },
+      { label: 'Download', content: <><p className="download-intro">Every series on this site, including the European prices.</p><AllData common={common} /></> },
     ]}
     footer={<p className="chart-note">Source: {spec.source}. Europe in euros, the US in dollars. Not adjusted for inflation.</p>}
   />;
@@ -483,7 +488,7 @@ function UtilitiesTable({ title, hint, utilities, stateSlug, showState = false }
   const rows = [...utilities].sort((a, b) => { const av = value(a, sort.key), bv = value(b, sort.key); return (typeof av === 'number' ? av - bv : String(av).localeCompare(String(bv))) * (sort.dir === 'asc' ? 1 : -1); });
   const columns = [
     { key: 'name', header: 'Utility', sortable: true, render: (r) => <><a className="cell-link" href={utilityUrl(stateSlug ?? r.stateSlug, r.slug)}>{r.name}</a><span className="cell-note">{showState ? `${r.state}, ` : ''}{OWNERSHIP[r.ownership] ?? r.ownership}</span></> },
-    { key: 'price12', header: 'Price a kWh', align: 'right', sortable: true, render: (r) => cents(r.price12) },
+    { key: 'price12', header: 'Price a kWh', align: 'right', sortable: true, render: (r) => <>{cents(r.price12)}{r.missing?.length > 0 && <span className="cell-note">{12 - r.missing.length} of 12 months</span>}</> },
     { key: 'price12Change', header: 'Past year', align: 'right', sortable: true, render: (r) => <Change value={r.price12Change} /> },
     { key: 'bill12', header: 'Monthly bill', align: 'right', sortable: true, hideBelow: 'sm', render: (r) => money(r.bill12, 0) },
     { key: 'customers', header: 'Homes', align: 'right', sortable: true, hideBelow: 'sm', render: (r) => number(r.customers) },
@@ -528,7 +533,7 @@ function HistoryCard({ id, title, description, end, state, stateName, us, format
         <LineChart series={[{ label: compareLabel, points: us, compare: true }, { label: stateName, points: state }]} from={from} to={end} format={format} axis={axis} yTitle={yTitle} monthly gapDays={45} label={`${title}, ${stateName}, with the ${compareLabel}.`} />
       </> },
       { label: 'Tabular data', short: 'Tabular', content: <ShowMore total={rows.length} initial={24} step={60} noun="months">{(n) => <DataTable rows={rows.slice(0, n)} columns={[{ key: 'd', header: 'Month', render: (r) => monthLabel(r[0]) }, { key: 'v', header: columns, align: 'right', render: (r) => format(r[1]) }]} rowKey={(r) => r[0]} />}</ShowMore> },
-      { label: 'Download', content: <><p className="download-intro">{downloadText ?? `Monthly price, bill, use and natural gas price for ${stateName}, as a gzipped CSV.`}</p><Download file={file} common={common} /></> },
+      { label: 'Download', content: <><p className="download-intro">{downloadText ?? `Monthly price, bill, use and natural gas price for ${stateName}, as a CSV file.`}</p>{file ? <Download file={file} common={common} /> : <AllData common={common} />}</> },
     ]}
     footer={<p className="chart-note">{note}</p>}
   />;
@@ -536,12 +541,12 @@ function HistoryCard({ id, title, description, end, state, stateName, us, format
 function State({ page }) {
   const { state: s, us, common, history, usHistory } = page;
   const source = <>Source: <a href="https://www.eia.gov/electricity/monthly/" target="_blank" rel="noreferrer">EIA Electric Power Monthly</a>.</>;
-  const file = `electricity-${s.slug}.csv.gz`;
+  const file = `electricity-${s.slug}.csv`;
   return <>
     <p className="back-link"><a href={`${BASE}/electricity`}>All states</a></p>
-    <div className="hero detail-hero"><div><h1 className="dk-h1">Electricity prices in {s.name}</h1><p className="lede">What homes in {s.name} pay for electricity, from EIA.</p></div></div>
+    <div className="hero detail-hero"><div><h1 className="dk-h1">Electricity prices in {s.name}</h1><p className="lede">{electricitySentence(s.name, s)}</p></div></div>
     <KeyFigures
-      context={`Over the 12 months to ${monthLabel(s.month)}, ${s.name} homes paid ${cents(s.price12)} a kWh, against a US average of ${cents(us.price12)}.`}
+      context={`The US average was ${cents(us.price12)} a kWh and ${money(us.bill12, 0)} a month.`}
       items={[
         { label: 'Average price', value: `${cents(s.price12)} a kWh`, note: <><ChangeTag value={s.price12Change} size="small" /> on a year ago</> },
         { label: 'Average bill', value: `${money(s.bill12, 0)} a month`, note: <><ChangeTag value={s.bill12Change} size="small" /> on a year ago</> },
@@ -563,20 +568,20 @@ function State({ page }) {
     {history.gas.length > 0 && <HistoryCard id="gas-title" title="Natural gas price" description="Average residential price a thousand cubic feet, by month. Summer prices are high because fixed charges are spread over little gas." end={history.gas.at(-1)[0]} state={history.gas} stateName={s.name} us={usHistory.gas} format={(v) => money(v)} yTitle="Dollars a Mcf" columns="Price a Mcf" file={file} common={common} note={<>Source: <a href="https://www.eia.gov/naturalgas/monthly/" target="_blank" rel="noreferrer">EIA Natural Gas Monthly</a>.</>} />}
     {page.utilities?.length > 0 && <UtilitiesTable title={`Utilities in ${s.name}`} hint={`Past 12 months, utilities with 10,000 homes or more. ${coverageNote(page.coverage, s.name)}`} utilities={page.utilities} stateSlug={s.slug} />}
     {page.rateCases?.length > 0 && <><RateCaseTables cases={page.rateCases} where={` in ${s.name}`} /><p className="chart-note related-link"><a href={`${BASE}/rate-cases`}>Rate cases in other states</a></p></>}
-    {page.heating.length > 0 && <p className="dk-hint">Heating fuels in {s.name}: {page.heating.map((f, i) => <React.Fragment key={f.slug}>{i ? ', ' : ''}<a href={`${fuelUrl(f.slug)}?area=${s.code}`}>{f.name.toLowerCase()}</a></React.Fragment>)}.</p>}
+    {page.heating.length > 0 && <p className="dk-hint">Heating fuels in {s.name}: {page.heating.map((f, i) => <React.Fragment key={f.slug}>{i ? ', ' : ''}<a href={`${fuelUrl(f.slug)}/${f.area}`}>{f.name.toLowerCase()}</a></React.Fragment>)}.</p>}
   </>;
 }
 
 function Utility({ page }) {
   const { utility: u, state: st, common, history, stateHistory } = page;
-  const file = `utility-${st.slug}-${u.slug}.csv.gz`;
+  const file = `utility-${st.slug}-${u.slug}.csv`;
   const source = <>Source: <a href="https://www.eia.gov/electricity/data/eia861m/" target="_blank" rel="noreferrer">EIA-861M monthly utility survey</a>.</>;
   const choice = page.coverage != null && page.coverage < CHOICE_COVERAGE;
   return <>
     <p className="back-link"><a href={stateUrl(st.slug)}>{st.name}</a></p>
-    <div className="hero detail-hero"><div><h1 className="dk-h1">{u.name} electricity rates</h1><p className="lede">What homes pay {u.name} for electricity, from EIA.</p><p className="dk-hint">{OWNERSHIP[u.ownership] ?? u.ownership} utility, {number(u.customers)} homes in {st.name}. EIA lists it as {u.eiaName}.</p></div></div>
+    <div className="hero detail-hero"><div><h1 className="dk-h1">{u.name} electricity rates</h1><p className="lede">{utilitySentence(u)}</p><p className="dk-hint">{OWNERSHIP[u.ownership] ?? u.ownership} utility, {number(u.customers)} homes in {st.name}. EIA lists it as {u.eiaName}.</p></div></div>
     <KeyFigures
-      context={u.price12 != null && st.price12 != null ? `Over the 12 months to ${monthLabel(u.month)}, ${u.name} homes paid ${cents(u.price12)} a kWh, against ${cents(st.price12)} across ${st.name}.` : undefined}
+      context={[missingNote(u), `The ${st.name} average was ${cents(st.price12)} a kWh and ${money(st.bill12, 0)} a month.`].filter(Boolean).join(' ')}
       items={[
         { label: 'Average price', value: u.price12 != null ? `${cents(u.price12)} a kWh` : '–', note: u.price12Change != null ? <><ChangeTag value={u.price12Change} size="small" /> on a year ago</> : 'No year to compare' },
         { label: 'Average bill', value: u.bill12 != null ? `${money(u.bill12, 0)} a month` : '–', note: u.bill12Change != null ? <><ChangeTag value={u.bill12Change} size="small" /> on a year ago</> : 'No year to compare' },
@@ -594,8 +599,8 @@ function Utility({ page }) {
       { label: 'Price change, past year', left: changeOrDash(u.price12Change), right: changeOrDash(st.price12Change) },
       { label: 'Price change since 2019', left: changeOrDash(u.priceSince2019), right: changeOrDash(st.priceSince2019) },
     ]} />
-    <HistoryCard id="price-title" title="Electricity price" description="Average residential price a kilowatt-hour, by month." end={u.month} state={history.price} stateName={u.name} us={stateHistory.price} compareLabel={`${st.name} average`} format={(v) => `${v.toFixed(2)}¢`} axis={(v) => `${v}¢`} yTitle="Cents a kWh" columns="Cents a kWh" file={file} common={common} note={<>{source} Revenue over kilowatt-hours sold, including fixed charges.</>} downloadText={`Monthly residential revenue, sales and customers for ${u.name} in ${st.name}, as a gzipped CSV.`} />
-    <HistoryCard id="bill-title" title="Average monthly bill" description="What an average home pays a month." end={u.month} state={history.bill} stateName={u.name} us={stateHistory.bill} compareLabel={`${st.name} average`} format={(v) => money(v, 0)} yTitle="Dollars a month" columns="Bill" file={file} common={common} note={source} downloadText={`Monthly residential revenue, sales and customers for ${u.name} in ${st.name}, as a gzipped CSV.`} />
+    <HistoryCard id="price-title" title="Electricity price" description="Average residential price a kilowatt-hour, by month." end={u.month} state={history.price} stateName={u.name} us={stateHistory.price} compareLabel={`${st.name} average`} format={(v) => `${v.toFixed(2)}¢`} axis={(v) => `${v}¢`} yTitle="Cents a kWh" columns="Cents a kWh" file={file} common={common} note={<>{source} Revenue over kilowatt-hours sold, including fixed charges.</>} downloadText={`Monthly residential revenue, sales and customers for ${u.name} in ${st.name}, as a CSV file.`} />
+    <HistoryCard id="bill-title" title="Average monthly bill" description="What an average home pays a month." end={u.month} state={history.bill} stateName={u.name} us={stateHistory.bill} compareLabel={`${st.name} average`} format={(v) => money(v, 0)} yTitle="Dollars a month" columns="Bill" file={file} common={common} note={source} downloadText={`Monthly residential revenue, sales and customers for ${u.name} in ${st.name}, as a CSV file.`} />
   </>;
 }
 // ── Rate cases
@@ -648,7 +653,7 @@ function RateCases({ page }) {
     </div>
     <RateCaseTables cases={cases} showState={state === 'all'} />
     {cases.length === 0 && <p className="dk-hint">No cases match these filters.</p>}
-    <p className="chart-note">Source: state utility commissions, collected with Kadoa. A figure is shown only where the commission's page prints it. <a href={`${dataPath(page.common)}/downloads/rate-cases.csv.gz`} download>Download CSV (gzip)</a></p>
+    <p className="chart-note">Source: state utility commissions, collected with Kadoa. A figure is shown only where the commission's page prints it, and a decided case without a date or figure is left out. <a href={`${dataPath(page.common)}/downloads/rate-cases.csv`} download>Download CSV</a></p>
   </>;
 }
 
@@ -743,7 +748,7 @@ function GoldExportsInsight({ page }) {
         t && { label: '12-month total', short: '12 months', content: <LineChart series={[{ label: 'Gold', points: total('gold'), colour: SERIES_COLOURS[1] }, { label: 'Crude oil', points: total('crude'), colour: SERIES_COLOURS[0] }, { label: 'Pharmaceuticals', points: total('pharma'), colour: SERIES_COLOURS[2] }, { label: 'Aircraft engines', points: total('engines'), colour: AIRCRAFT }]} format={billions} axis={(v) => `$${v / 1000}B`} yTitle="Exports over the previous 12 months" monthly gapDays={45} label={`US exports in the 12 months to ${month(t.month)}: gold ${billions(t.gold)}, crude oil ${billions(t.crude)}, pharmaceuticals ${billions(t.pharma)}, aircraft engines ${billions(t.engines)}.`} /> },
         { label: 'Monthly', content: <LineChart series={[{ label: 'Gold', points: line('gold'), colour: SERIES_COLOURS[1] }, { label: 'Crude oil', points: line('crude'), colour: SERIES_COLOURS[0] }, { label: 'Pharmaceuticals', points: line('pharma'), colour: SERIES_COLOURS[2] }, { label: 'Aircraft engines', points: line('engines'), colour: AIRCRAFT }]} format={billions} axis={(v) => `$${v / 1000}B`} yTitle="Exports a month" monthly gapDays={45} label={`US exports in ${month(l.month)}: gold ${billions(l.gold)}, crude oil ${billions(l.crude)}, pharmaceuticals ${billions(l.pharma)}, aircraft engines ${billions(l.engines)}.`} /> },
         { label: 'Tabular data', short: 'Tabular', content: <ShowMore total={rows.length} initial={24} step={120} noun="months">{(n) => <DataTable rows={rows.slice(0, n)} columns={columns} rowKey={(r) => r.month} />}</ShowMore> },
-        { label: 'Download', content: <><p className="download-intro">Every month since {month(g.rows[0].month)}: gold, crude oil, pharmaceutical and aircraft engine exports and the top export category, in millions of dollars, as a gzipped CSV.</p><Download file="gold-top-export.csv.gz" common={page.common} /></> },
+        { label: 'Download', content: <><p className="download-intro">Every month since {month(g.rows[0].month)}: gold, crude oil, pharmaceutical and aircraft engine exports and the top export category, in millions of dollars, as a CSV file.</p><Download file="gold-top-export.csv" common={page.common} /></> },
       ].filter(Boolean)}
       footer={<p className="chart-note">Source: <a href="https://www.census.gov/foreign-trade/Press-Release/current_press_release/index.html" target="_blank" rel="noreferrer">US Census Bureau</a> exports by end-use category, seasonally adjusted.</p>}
     />
@@ -831,7 +836,7 @@ function EuImportsInsight({ page }) {
       tabs={[
         { label: 'Share by country', short: 'Share', content: <ImportShares product={crude} codes={['RU', 'US', 'NO', 'KZ']} what="crude oil" /> },
         { label: 'Tabular data', short: 'Tabular', content: table(crude, ['RU', 'US', 'NO', 'KZ'], 'kt') },
-        { label: 'Download', content: <><p className="download-intro">Every month since {month(crude.rows[0].month)} for crude oil and {month(gas.rows[0].month)} for gas: imports from Russia, the US, Norway, Kazakhstan and Algeria, and all imports from outside the EU, in thousand tonnes (crude) and million cubic metres (gas), as a gzipped CSV.</p><Download file="eu-oil-gas-imports.csv.gz" common={page.common} /></> },
+        { label: 'Download', content: <><p className="download-intro">Every month since {month(crude.rows[0].month)} for crude oil and {month(gas.rows[0].month)} for gas: imports from Russia, the US, Norway, Kazakhstan and Algeria, and all imports from outside the EU, in thousand tonnes (crude) and million cubic metres (gas), as a CSV file.</p><Download file="eu-oil-gas-imports.csv" common={page.common} /></> },
       ]}
       footer={source('nrg_ti_oilm')}
     />
@@ -896,7 +901,7 @@ function EnergyInflationInsight({ page }) {
       tabs={[
         { label: 'Chart', content: <EnergyCpi rows={rows} /> },
         { label: 'Tabular data', short: 'Tabular', content: <DataTable rows={table} columns={columns} rowKey={(r) => r.month} /> },
-        { label: 'Download', content: <><p className="download-intro">Monthly change in all prices, prices without energy, energy and gasoline, January to November 2026, as a gzipped CSV.</p><Download file="energy-inflation-2026.csv.gz" common={page.common} /></> },
+        { label: 'Download', content: <><p className="download-intro">Monthly change in all prices, prices without energy, energy and gasoline, January to November 2026, as a CSV file.</p><Download file="energy-inflation-2026.csv" common={page.common} /></> },
       ]}
       footer={<p className="chart-note">Source: <a href="https://www.bls.gov/cpi/" target="_blank" rel="noreferrer">BLS consumer price index</a>.</p>}
     />
@@ -930,7 +935,7 @@ function FuelWorkInsight({ page }) {
       tabs={[
         { label: 'Chart', content: <FuelWork work={w} /> },
         { label: 'Tabular data', short: 'Tabular', content: <ShowMore total={rows.length} initial={24} step={120} noun="months">{(n) => <DataTable rows={rows.slice(0, n)} columns={columns} rowKey={(r) => r.month} />}</ShowMore> },
-        { label: 'Download', content: <><p className="download-intro">Every month since April 1994: diesel and gas prices, hourly pay and minutes of work, as a gzipped CSV.</p><Download file="fuel-minutes-of-work.csv.gz" common={page.common} /></> },
+        { label: 'Download', content: <><p className="download-intro">Every month since April 1994: diesel and gas prices, hourly pay and minutes of work, as a CSV file.</p><Download file="fuel-minutes-of-work.csv" common={page.common} /></> },
       ]}
       footer={<p className="chart-note">Source: <a href="https://www.eia.gov/petroleum/gasdiesel/" target="_blank" rel="noreferrer">EIA</a> retail fuel prices, <a href="https://www.bls.gov/ces/" target="_blank" rel="noreferrer">BLS</a> hourly pay.</p>}
     />
@@ -1004,7 +1009,7 @@ function UtilityOwnershipInsight({ page }) {
         { label: `Change since ${base}`, short: 'Change', content: <LineChart series={[...owners.map(([k, label]) => ({ label, points: at(since, (r) => r.since[k]), colour: OWNER_COLOURS[k] })), { label: 'Inflation', points: at(since, (r) => r.inflation), compare: true }]} format={pctLabel} axis={(v) => `${v}%`} yTitle={`Price change since ${base}`} yearly gapDays={400} label={`Change in the average home price per kWh from ${base} to ${latest}: investor-owned ${pctLabel(o.change.iou)}, public ${pctLabel(o.change.public)}, co-op ${pctLabel(o.change.coop)}; inflation ${pctLabel(o.inflation)}.`} /> },
         { label: 'Cents per kWh', short: 'Cents', content: <LineChart series={owners.map(([k, label]) => ({ label, points: at(o.rows, (r) => r.price[k]), colour: OWNER_COLOURS[k] }))} format={centsKwh} axis={(v) => `${v}¢`} yTitle="Cents a kWh" yearly gapDays={400} label={`Average home price per kWh in ${first.year} and ${latest}: investor-owned ${centsKwh(first.price.iou)} and ${centsKwh(last.price.iou)}, public ${centsKwh(first.price.public)} and ${centsKwh(last.price.public)}, co-op ${centsKwh(first.price.coop)} and ${centsKwh(last.price.coop)}.`} /> },
         { label: 'Tabular data', short: 'Tabular', content: <DataTable rows={[...o.rows].reverse()} columns={yearColumns} rowKey={(r) => r.year} /> },
-        { label: 'Download', content: <><p className="download-intro">Every year since {first.year}: home revenue, kWh sold, homes, price and bill by utility owner, for the US and each state, as a gzipped CSV.</p><Download file="investor-owned-utilities.csv.gz" common={page.common} /></> },
+        { label: 'Download', content: <><p className="download-intro">Every year since {first.year}: home revenue, kWh sold, homes, price and bill by utility owner, for the US and each state, as a CSV file.</p><Download file="investor-owned-utilities.csv" common={page.common} /></> },
       ]}
       footer={source(true)}
     />
@@ -1126,7 +1131,7 @@ function PjmPricesInsight({ page }) {
       tabs={[
         { label: 'Chart', content: <ShowMore total={ranking.length} initial={15} noun="states">{(n) => <>{key}<ValueRanking rows={ranking.slice(0, n)} average={p.us} averageLabel="US" format={pct1} /></>}</ShowMore> },
         { label: 'Tabular data', short: 'Tabular', content: <ShowMore total={p.rows.length} initial={15} noun="states">{(n) => <DataTable rows={sortBy(p.rows, sort, (r, k) => r[k]).slice(0, n)} columns={stateColumns} rowKey={(r) => r.code} sort={sort} onSort={(key) => setSort(toggle(key))} />}</ShowMore> },
-        { label: 'Download', content: <><p className="download-intro">Every state: average home price for the year before and for {span}, and the change, as a gzipped CSV.</p><Download file="pjm-power-prices.csv.gz" common={page.common} /></> },
+        { label: 'Download', content: <><p className="download-intro">Every state: average home price for the year before and for {span}, and the change, as a CSV file.</p><Download file="pjm-power-prices.csv" common={page.common} /></> },
       ]}
       footer={source}
     />
@@ -1273,7 +1278,7 @@ function CarFuelInsight({ page }) {
       tabs={[
         { label: 'Chart', content: <FuelDots rows={rows} keys={used.map((f) => ({ label: fuelName(f), colour: FUEL_COLOURS[f] }))} format={usd} /> },
         { label: 'Tabular data', short: 'Tabular', content: <DataTable rows={table} columns={columns} rowKey={(r) => r.key} /> },
-        { label: 'Download', content: <><p className="download-intro">Every version: sales, EPA rating, number of EPA configurations and the monthly cost, as a gzipped CSV.</p><Download file="car-fuel-costs.csv.gz" common={page.common} /></> },
+        { label: 'Download', content: <><p className="download-intro">Every version: sales, EPA rating, number of EPA configurations and the monthly cost, as a CSV file.</p><Download file="car-fuel-costs.csv" common={page.common} /></> },
       ]}
       footer={source}
     />
@@ -1360,7 +1365,7 @@ function DataCenterGridInsight({ page }) {
       tabs={[
         { label: 'Chart', content: <SplitBars groups={gridGroups} keys={gridGroups[0].rows[0].parts} inside={(p, s) => share(s)} /> },
         { label: 'Tabular data', short: 'Tabular', content: <DataTable rows={gridTable} columns={gridColumns} rowKey={(r) => r.key} /> },
-        { label: 'Download', content: <><p className="download-intro">Cost each group drove and is charged, by grid, and what each PJM utility is charged by where the projects are, in US$ million, as a gzipped CSV.</p><Download file="data-center-grid-costs.csv.gz" common={page.common} /></> },
+        { label: 'Download', content: <><p className="download-intro">Cost each group drove and is charged, by grid, and what each PJM utility is charged by where the projects are, in US$ million, as a CSV file.</p><Download file="data-center-grid-costs.csv" common={page.common} /></> },
       ]}
     />
     <ChartCard
@@ -1410,7 +1415,7 @@ function FossilCo2Insight({ page }) {
       tabs={[
         { label: 'Chart', content: <Co2Changes rows={rows} projection={p} /> },
         { label: 'Tabular data', short: 'Tabular', content: <ShowMore total={table.length} initial={15} step={60} noun="years">{(n) => <DataTable rows={table.slice(0, n)} columns={[{ key: 'year', header: 'Year', render: (r) => (r.year === p.projectionYear ? `${r.year} (projected)` : r.year) }, { key: 'value', header: 'Billion tonnes of CO2', align: 'right', render: (r) => r.value.toFixed(2) }, { key: 'change', header: 'Change', align: 'right', render: (r) => signed(r.change) }]} rowKey={(r) => r.year} />}</ShowMore> },
-        { label: 'Download', content: <><p className="download-intro">Global fossil CO2 emissions every year since {rows[0][0]}, in billion tonnes, and the change on the year before, as a gzipped CSV.</p><Download file="fossil-co2-2026.csv.gz" common={page.common} /></> },
+        { label: 'Download', content: <><p className="download-intro">Global fossil CO2 emissions every year since {rows[0][0]}, in billion tonnes, and the change on the year before, as a CSV file.</p><Download file="fossil-co2-2026.csv" common={page.common} /></> },
       ]}
     />
     <ChartCard
@@ -1489,7 +1494,7 @@ function WorldEnergyInsight({ page }) {
           kindOf={(yr) => (yr === p.estimateYear ? 'Estimate' : null)}
           label={`World useful energy by source from ${history[0].year} to ${p.estimateYear}. In ${p.estimateYear} the world used an estimated ${number(sumOf(now, keys))} TWh, ${pct(share(now, 'solar'))} from solar and ${pct(fossil(now))} from fossil fuels. The table tab lists every value.`} /> },
         { label: 'Tabular data', short: 'Tabular', content: <ShowMore total={table.length} initial={15} step={60} noun="years">{(n) => <DataTable rows={table.slice(0, n)} columns={columns} rowKey={(r) => r.year} />}</ShowMore> },
-        { label: 'Download', content: <><p className="download-intro">World useful energy by source every year from {history[0].year} to {p.estimateYear}, and every scenario to {endYear}, in TWh, as a gzipped CSV.</p><Download file="world-energy-by-source.csv.gz" common={page.common} /></> },
+        { label: 'Download', content: <><p className="download-intro">World useful energy by source every year from {history[0].year} to {p.estimateYear}, and every scenario to {endYear}, in TWh, as a CSV file.</p><Download file="world-energy-by-source.csv" common={page.common} /></> },
       ]}
     />
     <ChartCard
@@ -1544,7 +1549,7 @@ function NuclearInsight({ page }) {
   const shares = n.countries.filter((c) => shareAt(c, last) > 0).map((c) => ({ name: c.name, value: shareAt(c, last), base: shareAt(c, base) })).sort((a, b) => b.value - a.value);
   const years = [1990, 2000, base, 2020, last];
   const source = <p className="chart-note">Source: <a href={p.emberPage} target="_blank" rel="noreferrer">Ember</a> yearly electricity data, CC BY 4.0; <a href={p.eiaPage} target="_blank" rel="noreferrer">EIA</a> for the US before 2000.</p>;
-  const download = <><p className="download-intro">Nuclear power generation in TWh and its share of electricity generation for every country with reactors, each year since {p.first}, and the world since {wFirst.year}, as a gzipped CSV.</p><Download file="nuclear-power-by-country.csv.gz" common={page.common} /></>;
+  const download = <><p className="download-intro">Nuclear power generation in TWh and its share of electricity generation for every country with reactors, each year since {p.first}, and the world since {wFirst.year}, as a CSV file.</p><Download file="nuclear-power-by-country.csv" common={page.common} /></>;
   return <>
     <div className="title-block"><h1 className="dk-h1">{page.title}</h1><p className="lede">China generated {twh(at(china, last))} of nuclear power in {last}, {twh(change('China'))} more than in {base}. Japan generated {twh(-change('Japan'))} less and Germany, which closed its last reactors in 2023, {twh(-change('Germany'))} less. World nuclear generation rose {Math.round((wLast.twh / wBase.twh - 1) * 100)}% over the same years.</p></div>
     <ChartCard
@@ -1617,7 +1622,7 @@ function StateGenerationInsight({ page }) {
   const ends = [...flows.slice(0, 8), ...flows.slice(-8)];
   const md = flows.find((f) => f.code === 'MD'), wy = flows.find((f) => f.code === 'WY');
   const signedTwh = (v) => `${v < 0 ? '−' : '+'}${Math.abs(v) < 9.5 ? Math.abs(v).toFixed(1) : Math.round(Math.abs(v))} TWh`;
-  const download = <><p className="download-intro">Electricity generation by source in GWh for every state, DC and the US, each year since {p.first} and for the {latest}, as a gzipped CSV.</p><Download file="largest-electricity-source-by-state.csv.gz" common={page.common} /></>;
+  const download = <><p className="download-intro">Electricity generation by source in GWh for every state, DC and the US, each year since {p.first} and for the {latest}, as a CSV file.</p><Download file="largest-electricity-source-by-state.csv" common={page.common} /></>;
   return <>
     <div className="title-block"><h1 className="dk-h1">{page.title}</h1><p className="lede">Natural gas was the largest source of electricity in {now.gas} states in the {latest}, and coal in {spell(now.coal)}. In {p.first} coal led in {then.coal} states and gas in {spell(then.gas)}. Wind now leads in {led('wind')}, hydro in {spell(now.hydro)}, nuclear in {spell(now.nuclear)}, oil in {led('oil')} and, counting rooftop panels, solar in {led('solar')}.</p></div>
     <ChartCard
@@ -1670,11 +1675,16 @@ function StateGenerationInsight({ page }) {
 
 const INSIGHT_VIEWS = { 'largest-electricity-source-by-state': StateGenerationInsight, 'nuclear-power-by-country': NuclearInsight, 'energy-inflation-2026': EnergyInflationInsight, 'world-energy-by-source': WorldEnergyInsight, 'fossil-co2-2026': FossilCo2Insight, 'data-center-grid-costs': DataCenterGridInsight, 'car-fuel-costs': CarFuelInsight, 'pjm-power-prices': PjmPricesInsight, 'investor-owned-utilities': UtilityOwnershipInsight, 'gold-top-export': GoldExportsInsight, 'eu-oil-gas-imports': EuImportsInsight, 'fuel-minutes-of-work': FuelWorkInsight };
 function Insight({ page }) {
+  if (page.unavailable) return <><div className="title-block"><h1 className="dk-h1">{page.title}</h1><p className="lede">The data behind this chart is not available at the moment.</p></div><p><a href={`${BASE}/insights`}>All insights</a></p></>;
   const View = INSIGHT_VIEWS[page.slug];
   return <View page={page} />;
 }
 
+function NotFound() {
+  return <><div className="title-block"><h1 className="dk-h1">Page not found</h1><p className="lede">This address has no page. Try one of these.</p></div>
+    <ul className="not-found-links">{[[fuelUrl('gasoline'), 'Gas prices'], [fuelUrl('heating-oil'), 'Heating oil prices'], [fuelUrl('propane'), 'Propane prices'], [`${BASE}/electricity`, 'Electricity prices by state'], [`${BASE}/rate-cases`, 'Utility rate cases'], [`${BASE}/insights`, 'Insights'], [HOME, 'Overview']].map(([href, text]) => <li key={href}><a href={href}>{text}</a></li>)}</ul></>;
+}
 export default function App({ page }) {
-  const View = { home: Overview, fuels: FuelIndex, fuel: Fuel, electricity: Electricity, electricityMap: ElectricityMap, rateCases: RateCases, state: State, utility: Utility, about: About, insights: InsightsIndex, insight: Insight }[page.kind];
+  const View = { notfound: NotFound, home: Overview, fuels: FuelIndex, fuel: Fuel, electricity: Electricity, electricityMap: ElectricityMap, rateCases: RateCases, state: State, utility: Utility, about: About, insights: InsightsIndex, insight: Insight }[page.kind];
   return <Shell page={page}><View page={page} /></Shell>;
 }

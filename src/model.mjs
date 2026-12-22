@@ -17,9 +17,12 @@ export const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', '
 export const dateLabel = (iso) => { if (!iso) return ''; const [y, m, d] = iso.split('-'); return `${Number(d)} ${MONTHS[Number(m) - 1].slice(0, 3)} ${y}`; };
 export const monthLabel = (iso) => { if (!iso) return ''; const [y, m] = iso.split('-'); return `${MONTHS[Number(m) - 1]} ${y}`; };
 export const number = (n) => Number(n).toLocaleString('en-US');
-export const money = (v, digits = 2) => (v === null || v === undefined ? '–' : `$${v.toFixed(digits)}`);
-export const cents = (v) => (v === null || v === undefined ? '–' : `${v.toFixed(1)}¢`);
-export const pctLabel = (v) => (v === null || v === undefined ? '–' : `${v > 0 ? '+' : ''}${v.toFixed(Math.abs(v) < 10 ? 1 : 0)}%`);
+// A half rounds up, as EIA and BLS round their published figures. toFixed alone reads 5.015 as the binary number just
+// under it and gives 5.01, a cent below EIA's 5.02.
+export const fixed = (v, digits) => { const f = 10 ** digits; return ((Math.sign(v) * Math.round(Number((Math.abs(v) * f).toPrecision(12)))) / f).toFixed(digits); };
+export const money = (v, digits = 2) => (v === null || v === undefined ? '–' : `$${fixed(v, digits)}`);
+export const cents = (v) => (v === null || v === undefined ? '–' : `${fixed(v, 1)}¢`);
+export const pctLabel = (v) => (v === null || v === undefined ? '–' : `${v > 0 ? '+' : ''}${fixed(v, Math.abs(v) < 10 ? 1 : 0)}%`);
 export const pct = (now, then) => (now == null || !then ? null : (now / then - 1) * 100);
 export const slugify = (s) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 export const dataPath = (common) => common?.dataPath ?? `${BASE}/data`;
@@ -58,19 +61,31 @@ export function monthlySummary(points) {
   return { date: latest[0], value: latest[1], yearAgo, yearChange: yearAgo ? pct(latest[1], yearAgo[1]) : null };
 }
 
+// The twelve months ending `end`, without the ones at the offsets in `skip` (0 is `end` itself).
+const yearMonths = (end, skip) => Array.from({ length: 12 }, (_, i) => i).filter((i) => !skip.includes(i)).map((i) => addMonths(end, -i));
+
+// The months of the year to `end` that a utility did not report, as offsets back from `end`. EIA leaves a month blank now
+// and then (Southern California Edison, April 2026). Up to two are left out of the year's figures, and out of the years
+// they are compared with, so both sides cover the same calendar months; with more missing there is no year to show.
+export function blankMonths(lists, end) {
+  const dates = lists.map((l) => new Set(l.map(([d]) => d)));
+  const blank = yearMonths(end, []).flatMap((m, i) => (dates.every((d) => d.has(m)) ? [] : [i]));
+  return blank.length <= 2 ? blank : [];
+}
+
 // The mean of the twelve months ending `end`, or null when any of them is missing: a partial year would compare a
 // winter-heavy stretch with a full one.
-export function trailingMean(points, end) {
-  const months = Array.from({ length: 12 }, (_, i) => addMonths(end, -i));
+export function trailingMean(points, end, skip = []) {
+  const months = yearMonths(end, skip);
   const byDate = new Map(points);
   const values = months.map((m) => byDate.get(m));
-  return values.every((v) => typeof v === 'number') ? values.reduce((a, v) => a + v, 0) / 12 : null;
+  return values.every((v) => typeof v === 'number') ? values.reduce((a, v) => a + v, 0) / months.length : null;
 }
 
 // The twelve-month average price, weighted by what was sold: total revenue over total kWh, in cents. A plain mean of
 // monthly prices would give a mild April the same say as a July when homes use twice the power.
-export function trailingPrice(revenue, sales, end) {
-  const months = Array.from({ length: 12 }, (_, i) => addMonths(end, -i));
+export function trailingPrice(revenue, sales, end, skip = []) {
+  const months = yearMonths(end, skip);
   const rev = new Map(revenue), kwh = new Map(sales);
   let r = 0, k = 0;
   for (const m of months) { if (!rev.has(m) || !kwh.has(m)) return null; r += rev.get(m); k += kwh.get(m); }

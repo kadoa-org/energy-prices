@@ -23,7 +23,9 @@ function Client() {
   }, []);
   return state.page ? <App page={state.page} /> : <Loading error={state.error} />;
 }
-if (root.hasChildNodes() && src) {
+// The 404 page is served at whatever address was asked for and has no data file.
+if (document.querySelector('meta[name="page-kind"]')?.content === 'notfound') hydrateRoot(root, <App page={withBase({ kind: 'notfound', key: null })} />);
+else if (root.hasChildNodes() && src) {
   fetch(src).then((r) => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); }).then((page) => hydrateRoot(root, <App page={withBase(page)} />)).catch((error) => {
     // The prerendered page stays readable without its data; it only loses the tabs and selects.
     console.error('Page data could not be loaded; the page stays static', src, error);
