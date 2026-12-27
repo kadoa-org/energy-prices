@@ -51,8 +51,8 @@ test('the largest countries are all on the map', () => {
   for (const code of ['RU', 'CA', 'CN', 'BR', 'AU', 'IN', 'ID', 'ZA', 'JP', 'GB', 'MX', 'TR', 'NG', 'PK']) expect(codes).toContain(code);
 });
 
-test('bands take their lower edge, and shares over half of pay are not given a figure', () => {
+test('bands take their lower edge, and shares from 10% on are whole numbers', () => {
   expect(bandOf(1.99).label).toBe('Under 2%');
   expect(bandOf(2).label).toBe('2 to 5%');
-  expect([worldShare(8.71), worldShare(224.9)]).toEqual(['8.7%', 'Over 50%']);
+  expect([worldShare(8.71), worldShare(9.96), worldShare(224.9)]).toEqual(['8.7%', '10%', '225%']);
 });

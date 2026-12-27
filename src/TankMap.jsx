@@ -2,9 +2,9 @@ import React, { useState } from 'react';
 import { FilterSelect } from './Figures';
 import WORLD from './worldPaths.json';
 
-// World map of what a full tank costs as a share of monthly pay, average or median. The bands are wide because pay
-// outside the OECD and the EU is measured in different ways; the bands' colours stay ΔE 15 apart under protanopia,
-// deuteranopia and tritanopia, and a country without data is hatched, so it is not read as a band.
+// World map of what a full tank costs as a share of monthly pay before tax, average or median. The bands are wide
+// because countries measure pay in different ways; the bands' colours stay ΔE 15 apart under protanopia, deuteranopia
+// and tritanopia, and a country without data is hatched, so it is not read as a band.
 export const BANDS = [
   { to: 2, label: 'Under 2%', fill: '#fff3cf' },
   { to: 5, label: '2 to 5%', fill: '#badd96' },
@@ -14,9 +14,9 @@ export const BANDS = [
   { to: Infinity, label: 'Over 50%', fill: '#180f36' },
 ];
 export const bandOf = (share) => BANDS.find((b) => share < b.to);
-// Above half a month's pay the figure depends mostly on how the pay was surveyed, so only the band is given.
-export const worldShare = (v) => (v >= 50 ? 'Over 50%' : `${v.toFixed(1)}%`);
-export const payBasis = (p) => `${p.basis === 'net' ? 'Take-home pay' : 'Pay before tax'}, ${p.year}`;
+// Above 10% whole numbers, as pay surveys are not more exact than that.
+export const worldShare = (v) => `${v.toFixed(v < 9.95 ? 1 : 0)}%`;
+const payBasis = (p) => `Pay before tax, ${p.year}`;
 
 const PAY = [['average', 'Average'], ['median', 'Median']];
 // The countries named in the key, under the band each falls in. Names on the map itself were unreadable at this width and
@@ -36,7 +36,7 @@ export default function TankMap({ rows }) {
   return <div className="explorer genmap worldtank">
     <div className="chart-filters"><FilterSelect label="Monthly pay" value={pay} options={PAY} onChange={setPay} /></div>
     <div className="explorer__map">
-      <svg viewBox={`0 ${WORLD.top} 1000 ${WORLD.height}`} role="img" aria-label={`World map of the cost of a full tank as a share of ${pay} monthly pay, ${shown.length} countries. The figures are in the table.`}>
+      <svg viewBox={`0 ${WORLD.top} 1000 ${WORLD.height}`} role="img" aria-label={`World map of the cost of a full tank as a share of ${pay} monthly pay before tax, ${shown.length} countries. The figures are in the table.`}>
         <defs><pattern id="worldtank-none" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="5" height="5" fill="#fff" /><rect width="1.5" height="5" fill="#b1b4b6" /></pattern></defs>
         {drawn.map((c) => <path key={c.name} d={c.d} className={`worldtank__country${row && hover === c.code ? ' is-hover' : ''}`} style={{ fill: by[c.code] ? bandOf(by[c.code][pay].share).fill : 'url(#worldtank-none)' }} {...(by[c.code] ? events(c.code) : {})} />)}
       </svg>
@@ -46,10 +46,10 @@ export default function TankMap({ rows }) {
         <em>{payBasis(row[pay])}</em>
       </div>}
     </div>
-    <div className="worldtank__key" role="group" aria-label={`Full tank as a share of ${pay} monthly pay`}>
+    <div className="worldtank__key" role="group" aria-label={`Full tank as a share of ${pay} monthly pay before tax`}>
       {BANDS.map((b) => <section key={b.label} style={{ borderTopColor: b.fill }}>
         <strong>{b.label}</strong>
-        <ul>{NAMED.filter((c) => by[c] && bandOf(by[c][pay].share) === b).sort((x, y) => by[x][pay].share - by[y][pay].share).map((c) => <li key={c} className={hover === c ? 'is-hover' : ''} {...events(c)}>{SHORT[c] ?? by[c].name}{b.to < Infinity && <b>{worldShare(by[c][pay].share)}</b>}</li>)}</ul>
+        <ul>{NAMED.filter((c) => by[c] && bandOf(by[c][pay].share) === b).sort((x, y) => by[x][pay].share - by[y][pay].share).map((c) => <li key={c} className={hover === c ? 'is-hover' : ''} {...events(c)}>{SHORT[c] ?? by[c].name}<b>{worldShare(by[c][pay].share)}</b></li>)}</ul>
       </section>)}
     </div>
     <p className="worldtank__nodata"><i className="worldtank__none" />No data</p>

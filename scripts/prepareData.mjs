@@ -14,7 +14,7 @@ import { USEFUL_HISTORY, USEFUL_KEYS, USEFUL_SCENARIOS, USEFUL_STUDY } from '../
 import { GENERATION_KEYS, GENERATION_PERIODS, GENERATION_STATES, GENERATION_STUDY, GENERATION_US } from '../src/stateGeneration.mjs';
 import { NUCLEAR_COUNTRIES, NUCLEAR_STUDY, NUCLEAR_WORLD } from '../src/nuclearPower.mjs';
 import { TANK_LITERS, tankCosts } from '../src/fullTank.mjs';
-import { WORLD_MEDIAN, WORLD_STUDY, WORLD_TANK } from '../src/worldTank.mjs';
+import { WORLD_PAY, WORLD_STUDY, WORLD_TANK } from '../src/worldTank.mjs';
 import { MONTHLY_PAY, PAY_STUDY } from '../src/takeHomePay.mjs';
 
 const root = resolve(import.meta.dirname, '..');
@@ -1072,17 +1072,17 @@ const fullTank = (() => {
   const cost = (c) => ({ tank: round(c.tank, 2), share: round(c.share, 4) });
   const rows = Object.entries(MONTHLY_PAY).map(([code, pay]) => ({ code, name: name(code), pay, gas: cost(gas.costs[code]), diesel: cost(diesel.costs[code]) })).sort((a, b) => a.gas.share - b.gas.share);
   // The world map: the same gas figures for the US and the EU countries, and a fixed snapshot for the rest, each over
-  // average and over median pay. Greece is EL in EU data and GR on the map.
+  // average and over median pay before tax. Greece is EL in EU data and GR on the map.
   const over = (tank, pay) => round((tank / pay) * 100, 4);
   const world = [
     ...rows.filter((r) => r.code !== 'EU27_2020').map((r) => {
-      const code = r.code === 'EL' ? 'GR' : r.code, m = WORLD_MEDIAN[code];
-      return { code, name: r.name, average: { share: r.gas.share, basis: 'net', year: PAY_STUDY.year }, ...(m && { median: { share: over(r.gas.tank, m.pay), basis: 'gross', year: m.year } }) };
+      const code = r.code === 'EL' ? 'GR' : r.code, { average, median } = WORLD_PAY[code];
+      return { code, name: r.name, average: { share: over(r.gas.tank, average.pay), year: average.year }, ...(median && { median: { share: over(r.gas.tank, median.pay), year: median.year } }) };
     }),
     ...WORLD_TANK.map((r) => ({
       code: r.code, name: r.name,
-      average: { share: over(r.price * TANK_LITERS, r.average.pay), basis: r.average.basis, year: r.average.year },
-      ...(r.median && { median: { share: over(r.price * TANK_LITERS, r.median.pay), basis: 'gross', year: r.median.year } }),
+      average: { share: over(r.price * TANK_LITERS, r.average.pay), year: r.average.year },
+      ...(r.median && { median: { share: over(r.price * TANK_LITERS, r.median.pay), year: r.median.year } }),
     })),
   ].sort((a, b) => a.average.share - b.average.share);
   return { study: PAY_STUDY, worldStudy: WORLD_STUDY, from: gas.from, to: gas.to, rows, world };
@@ -1093,7 +1093,7 @@ if (fullTank) {
   await insightPage(slug, { title, tank: fullTank });
   const lines = ['country,currency,monthly_take_home_pay,gas_tank_cost,gas_share_pct,diesel_tank_cost,diesel_share_pct', ...fullTank.rows.map((r) => [r.name, r.code === 'US' ? 'USD' : 'EUR', r.pay, r.gas.tank, round(r.gas.share, 2), r.diesel.tank, round(r.diesel.share, 2)].join(','))];
   await writeFile(join(out, `downloads/${slug}.csv`), lines.join('\n') + '\n');
-  const world = ['country,gas_share_of_average_pay_pct,average_pay_basis,average_pay_year,gas_share_of_median_pay_pct,median_pay_year', ...fullTank.world.map((r) => [`"${r.name}"`, round(r.average.share, 1), r.average.basis === 'net' ? 'take-home' : 'before tax', r.average.year, r.median ? round(r.median.share, 1) : '', r.median?.year ?? ''].join(','))];
+  const world = ['country,gas_share_of_average_pay_before_tax_pct,average_pay_year,gas_share_of_median_pay_before_tax_pct,median_pay_year', ...fullTank.world.map((r) => [`"${r.name}"`, round(r.average.share, 1), r.average.year, r.median ? round(r.median.share, 1) : '', r.median?.year ?? ''].join(','))];
   await writeFile(join(out, `downloads/${slug}-world.csv`), world.join('\n') + '\n');
 }
 // A published insight whose data is missing keeps its address and says so, rather than turning into a 404.
