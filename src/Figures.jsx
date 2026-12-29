@@ -29,9 +29,10 @@ export function KeyFigures({ heading = 'Headlines', description, date, context, 
   return <section className="key-figures">
     <SectionHeading description={description} date={date}>{heading}</SectionHeading>
     {context && <p className="key-figures__context">{context}</p>}
-    <dl className={`key-figures__row${shown.length % 2 ? ' key-figures__row--odd' : ''}`} style={{ '--key-columns': shown.length }}>
+    <dl className={`key-figures__row${shown.some((f) => f.date) ? ' key-figures__row--dated' : ''}${shown.length % 2 ? ' key-figures__row--odd' : ''}`} style={{ '--key-columns': shown.length }}>
       {shown.map((f) => <div className="key-figures__item" key={f.label} title={f.title}>
         <dt className="key-figures__label">{f.label}</dt>
+        {f.date && <dd className="key-figures__date">{f.date}</dd>}
         <dd className="key-figures__value">{f.value}</dd>
         {f.note && <dd className="key-figures__note">{f.note}</dd>}
       </div>)}

@@ -558,3 +558,26 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,su
 @media (max-width:640px){.powermap .explorer__map svg{width:100%;margin-left:0}.powermap__label{font-size:34px}.powermap__label--small{display:none}.powermap__key{font-size:14px}.powermap__now strong{font-size:30px}}
 /* Colours fade only while the map plays: a jump to another period would pass through colours of other bands. */
 @media (prefers-reduced-motion:no-preference){.is-playing .powermap__country{transition:fill .3s linear}.is-playing .powermap__label{transition:stroke .3s linear}}
+/* Map of Europe with any measure (Europe.jsx), in purple steps dark enough at the light end to stand apart from sea and land without a figure. */
+.europemap .explorer__map{max-width:820px;margin:0 auto;background:#eef2f4}.europemap .explorer__state{stroke:#6f777b;stroke-width:.6}.europemap .explorer__state.is-hover{stroke:#0b0c0c;stroke-width:2.5}
+.europemap__label{font-size:19px;font-weight:700;font-variant-numeric:tabular-nums;text-anchor:middle;pointer-events:none;fill:#0b0c0c;paint-order:stroke;stroke-width:5;stroke-linejoin:round}
+.europemap__label.tile--p1{stroke:#dcd6ec}.europemap__label.tile--p2{stroke:#b8add8}.europemap__label.tile--p3{stroke:#8f80bd}.europemap__label.tile--p4{fill:#fff;stroke:#6a51a3}.europemap__label.tile--p5{fill:#fff;stroke:#3f1f78}
+.europemap .tilemap__legend{font-size:16px}.europemap__none{display:flex;align-items:center;gap:8px;margin:12px 0 0;font-size:16px}.europemap__none i{width:18px;height:12px;background:#dfe2e4}
+@media (max-width:640px){.europemap .explorer__map svg{width:100%;margin-left:0}.europemap__label{font-size:34px}.europemap__label--small{display:none}.europemap .powermap__card{position:static;margin-top:8px}}
+.europemap .tile--p1:not(text){fill:#dcd6ec;background:#dcd6ec}.europemap .tile--p2:not(text){fill:#b8add8;background:#b8add8}.europemap .tile--p3:not(text){fill:#8f80bd;background:#8f80bd}.europemap .tile--p4:not(text){fill:#6a51a3;background:#6a51a3}.europemap .tile--p5:not(text){fill:#3f1f78;background:#3f1f78}
+.countrymix .split__part{min-width:0;box-sizing:border-box}.countrymix .split__part--tiny{padding:0;border-width:0}
+/* A date line between a figure's label and its value, where the figures of one row have different dates. */
+.key-figures__row--dated .key-figures__item{grid-row:span 4}.key-figures__date{margin:0;font-size:16px;color:var(--gov-secondary)}
+@media (max-width:640px){.key-figures__date{flex-basis:100%}}
+/* Overview: a section for each part of the world, with bordered cards in two columns and a map card two rows high. */
+.topic-section{margin:0 0 50px;padding:0 0 10px}.topic-section+.topic-section{border-top:1px solid var(--gov-border,#b1b4b6);padding-top:40px}
+.topic-section>h2{font-size:36px;line-height:1.1;margin:0 0 20px}.topic-section>h2 a{color:inherit;text-underline-offset:5px;text-decoration-thickness:1px}
+.topic-section .chart-panel-card{margin:30px 0 0}
+.topic-card{padding:18px 20px 14px}.topic-card .fuel-card__desc{color:var(--gov-secondary)}.topic-card .fuel-card__figure{font-weight:700}.topic-card .fuel-card__figure .fuel-card__note{font-weight:400}
+.topic-card--map{grid-row:span 2}.topic-card__map{flex:1;display:flex;align-items:center;justify-content:center;min-height:0;margin:10px 0}.topic-card__map img{display:block;width:100%;height:auto;max-height:470px;object-fit:contain}
+.topic-card__key{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:14px;font-size:16px}.topic-card__key b{display:block;font-size:19px;font-variant-numeric:tabular-nums}.topic-card__key span:last-child{text-align:right}.topic-card__key i{display:flex;height:12px}.topic-card__key em{flex:1}
+.topic-cards--three{grid-template-columns:repeat(3,minmax(0,1fr))}.topic-cards--three .fuel-card__title{font-size:21px;line-height:1.25}
+@media (max-width:860px){.topic-cards--three{grid-template-columns:1fr}}
+@media (max-width:640px){.topic-section>h2{font-size:27px}}
+.topic-card__list{list-style:none;margin:16px 0 0;padding:0;font-size:16px}.topic-card__list li{display:flex;justify-content:space-between;padding:5px 0;border-top:1px solid #dfe2e4;font-variant-numeric:tabular-nums}
+.fuel-cards+.chart-panel-card{margin-top:40px}

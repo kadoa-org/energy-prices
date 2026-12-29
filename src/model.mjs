@@ -7,7 +7,8 @@ export const SITE = 'https://www.kadoa.com';
 export function pageKey(pathname) {
   const rest = pathname.replace(/\/+$/, '').replace(/^\/energy-prices/, '').replace(/^\//, '');
   if (!rest) return 'home';
-  if (/^(about|electricity|fuel|rate-cases|insights)$/.test(rest)) return rest;
+  if (/^(about|electricity|europe|fuel|rate-cases|insights)$/.test(rest)) return rest;
+  if (/^europe\/[a-z-]+$/.test(rest)) return rest;
   if (/^insights\/[a-z0-9-]+$/.test(rest)) return rest;
   if (/^fuel\/[a-z0-9-]+(\/[a-z0-9-]+)?$/.test(rest) || /^electricity\/[a-z0-9-]+(\/[a-z0-9-]+)?$/.test(rest)) return rest;
   return null;
@@ -22,6 +23,9 @@ export const number = (n) => Number(n).toLocaleString('en-US');
 export const fixed = (v, digits) => { const f = 10 ** digits; return ((Math.sign(v) * Math.round(Number((Math.abs(v) * f).toPrecision(12)))) / f).toFixed(digits); };
 export const money = (v, digits = 2) => (v === null || v === undefined ? '–' : `$${fixed(v, digits)}`);
 export const cents = (v) => (v === null || v === undefined ? '–' : `${fixed(v, 1)}¢`);
+export const eur = (v, digits = 2) => (v === null || v === undefined ? '–' : `€${fixed(v, digits)}`);
+// Eurostat dates a half year by its first day.
+export const halfLabel = (iso) => `${iso.slice(5, 7) === '01' ? 'First' : 'Second'} half of ${iso.slice(0, 4)}`;
 export const pctLabel = (v) => (v === null || v === undefined ? '–' : `${v > 0 ? '+' : ''}${fixed(v, Math.abs(v) < 10 ? 1 : 0)}%`);
 export const pct = (now, then) => (now == null || !then ? null : (now / then - 1) * 100);
 export const slugify = (s) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');

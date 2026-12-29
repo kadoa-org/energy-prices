@@ -33,7 +33,7 @@ process.on('exit', () => rmSync(snapshot, { recursive: true, force: true }));
 const dataDir = join(snapshot, 'data');
 const home = JSON.parse(await readFile(join(dataDir, 'home.json')));
 const sha256 = (body) => createHash('sha256').update(body).digest('hex');
-const types = { '.json': 'application/json', '.csv': 'text/csv', '.gz': 'application/gzip', '.png': 'image/png' };
+const types = { '.json': 'application/json', '.csv': 'text/csv', '.gz': 'application/gzip', '.png': 'image/png', '.svg': 'image/svg+xml' };
 const storageUrl = (path) => `https://${HOST}/${ZONE}/${path}`;
 const headers = { AccessKey: KEY };
 

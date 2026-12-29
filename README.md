@@ -1,4 +1,4 @@
-# US Energy Price Monitor
+# Energy Price Monitor
 
 **Live: [kadoa.com/energy-prices](https://www.kadoa.com/energy-prices)**
 

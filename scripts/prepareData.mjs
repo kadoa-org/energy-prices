@@ -5,6 +5,8 @@ import { dirname, join, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
 import { pipeline } from 'node:stream/promises';
 import { createGunzip } from 'node:zlib';
+import { STEPS, bandsOf } from '../src/Europe.jsx';
+import { PRICE_BINS, binFor } from '../src/TileMap.jsx';
 import { BASE, addDays, addMonths, blankMonths, cents, money, monthLabel, monthlySummary, pct, slugify, trailingMean, trailingPrice, weeklySummary } from '../src/model.mjs';
 import { utilityName } from '../src/names.mjs';
 import { CAR_LISTS, CAR_SALES_PERIOD, MILES_A_YEAR, carCosts } from '../src/cars.mjs';
@@ -130,6 +132,42 @@ const EUROPE = {
   gasoline: europeWeekly('euro95', 'eia-pet:EMM_EPMR_PTE_NUS_DPG.W'),
   diesel: europeWeekly('diesel', 'eia-pet:EMD_EPD2D_PTE_NUS_DPG.W'),
 };
+// Wholesale electricity prices in Europe by hour, from the power-prices-europe pipeline beside the energy one. The map's
+// outlines travel with this page's data, so no other page loads them.
+const europePower = await (async () => {
+  const file = join(dataset, '../power-prices-europe/out/europePower.json');
+  if (!existsSync(file)) return null;
+  const { countries: shapes, ...frame } = JSON.parse(await readFile(join(root, 'src/europePaths.json'), 'utf8'));
+  return { ...JSON.parse(await readFile(file, 'utf8')), map: { ...frame, shapes } };
+})();
+const europeMix = existsSync(join(dataset, '../power-prices-europe/out/europeMix.json')) ? JSON.parse(await readFile(join(dataset, '../power-prices-europe/out/europeMix.json'), 'utf8')) : null;
+// One page for each country with a Eurostat electricity price (the EU's members and Norway), and an overview with a map.
+// The figures each page leads with: homes' prices from the latest half year, pump prices from the latest week, the
+// average wholesale price of the last month that is over, and the mix of the latest twelve months.
+const EU = 'EU27_2020', RENEWABLE = ['hydro', 'wind', 'solar', 'bio', 'other'];
+const half = (table, code) => { const p = points.get(`eurostat:${table}.${code}`); if (!p?.length) return null; const s = monthlySummary(p); return { id: `eurostat:${table}.${code}`, date: s.date, value: s.value, yearChange: round(s.yearChange, 1) }; };
+const pump = (product, code) => { const p = points.get(`ec-oil:${code}.${product}`); if (!p?.length) return null; const s = weeklySummary(p); return { id: `ec-oil:${code}.${product}`, date: s.date, value: s.value, yearChange: round(s.yearChange, 1) }; };
+const energyOf = (code) => ({ electricity: half('nrg_pc_204', code), gas: half('nrg_pc_202', code), petrol: pump('euro95', code), diesel: pump('diesel', code), heatingOil: pump('heating_oil', code) });
+const euEnergy = energyOf(EU);
+const PRICES = ['electricity', 'gas', 'petrol', 'diesel', 'heatingOil'];
+const renewableShare = (mix) => (mix ? round((RENEWABLE.reduce((a, k) => a + mix.latest[europeMix.keys.indexOf(k)], 0) / mix.latest.reduce((a, v) => a + v, 0)) * 100, 1) : null);
+// Eurostat's code for Greece is EL; the map and the wholesale prices use GR.
+const isoOf = (code) => (code === 'EL' ? 'GR' : code);
+const wholesaleMonth = europePower?.countries.flatMap((c) => c.history.at(-1)?.[0] ?? []).sort().at(-1) ?? null;
+const wholesaleOf = (code) => europePower?.countries.find((c) => c.code === code) ?? null;
+const mixFor = (name) => europeMix?.countries.find((c) => c.name === name) ?? null;
+const euCountries = defs.filter((d) => d.source === 'eurostat' && d.sourceSeries.startsWith('nrg_pc_204/') && d.geoCode !== EU).map((d) => {
+  const code = isoOf(d.geoCode), power = wholesaleOf(code), mix = mixFor(d.geoName);
+  return { code, euCode: d.geoCode, name: d.geoName, slug: slugify(d.geoName), ...energyOf(d.geoCode), power, mix };
+}).sort((a, b) => a.name.localeCompare(b.name));
+// On the map and in ranks a country counts only with a figure of the same date as the EU average; an older one would
+// compare different moments.
+const current = (c, k) => (c[k] && c[k].date === euEnergy[k]?.date ? c[k].value : null);
+const wholesaleNow = (power) => power?.history.find(([m]) => m === wholesaleMonth)?.[1] ?? null;
+const mapRow = (c) => ({ code: c.code, name: c.name, slug: c.slug, ...Object.fromEntries(['electricity', 'gas', 'petrol', 'diesel'].map((k) => [k, current(c, k)])), wholesale: wholesaleNow(c.power), renewables: renewableShare(c.mix) });
+// Countries outside Eurostat's table (the UK, Switzerland, the western Balkans) have a wholesale price and a mix.
+const others = (europePower?.countries ?? []).filter((c) => !euCountries.some((e) => e.code === c.code)).map((c) => ({ code: c.code, name: c.name, slug: null, electricity: null, gas: null, petrol: null, diesel: null, wholesale: wholesaleNow(c), renewables: renewableShare(mixFor(c.name)) }));
+const europeRows = [...euCountries.map(mapRow), ...others].sort((a, b) => a.name.localeCompare(b.name));
 // Rate cases, collected with Kadoa from each state commission's case pages. Figures arrive already checked against
 // the commission's own wording; open cases first, then the most recent decisions.
 const STATUS_ORDER = { pending: 0, settled: 1, decided: 1, withdrawn: 2 };
@@ -230,7 +268,7 @@ for (const fuel of FUELS) {
   const compare = locations.map((l) => ({ slug: l.slug, name: l.name, type: l.type, grades: Object.fromEntries(l.grades.map((g) => [g.grade, { value: g.summary.value, date: g.summary.date, weekChange: round(g.summary.weekChange, 2), yearChange: round(g.summary.yearChange, 2) }])) }));
   fuelData.push({ fuel, fuelMeta, locations, us, nav, compare, monthly, surveys });
   const spark = points.get(us.grades[0].id).filter((p) => p[0] > addDays(us.grades[0].summary.date, -365));
-  fuelCards.push({ ...fuelMeta, summary: us.grades[0].summary, spark, areas: locations.length });
+  fuelCards.push({ ...fuelMeta, id: us.grades[0].id, summary: us.grades[0].summary, spark, areas: locations.length });
 }
 // The oil price since 1970 with its shocks labelled, for the crude oil page. EIA's weekly Brent starts in May 1987;
 // before that, EIA's cost of imported crude to US refiners, monthly from 1974 and annual (plotted mid-year) for
@@ -302,7 +340,6 @@ for (const { fuel, fuelMeta, locations, us, nav, compare, monthly, surveys } of 
     searchEntries.push({ group: 'Fuels', label: l.slug ? `${fuel.title} in ${l.name}` : `${fuel.title}, US`, hint: `${l.slug ? { padd: "Region", state: "State", city: "City" }[l.type] : "US average"}${fuelMeta.grades.length > 1 ? `, ${fuelMeta.spot ? l.grades[0].grade : l.grades[0].grade.toLowerCase()}` : ""}`, right: money(v, v >= 100 ? 0 : 2), href: `${BASE}/${key}` });
   }
 }
-await page('fuel', `${BASE}/fuel`, { kind: 'fuels', cards: fuelCards });
 
 // ── Electricity by state. Twelve-month figures lead because monthly bills swing with the weather: a July bill in Texas
 // is half as much again as an April one.
@@ -471,29 +508,33 @@ const ranking = CPI.map(([code, name]) => ({ name, ...cpiSince(code), staple: co
 const REGIONS = [['0000', 'US average'], ['0100', 'Northeast'], ['0200', 'Midwest'], ['0300', 'South'], ['0400', 'West']];
 const regions = REGIONS.map(([area, name]) => ({ name, items: Object.fromEntries(STAPLES.map(([code, label]) => { const id = `bls-ap:APU${area}${code.slice(7)}`; const list = points.get(id) ?? []; const base = list.find((p) => p[0] === FROM); const last = list.at(-1); return [label, base && last ? { price: last[1], change: round(pct(last[1], base[1]), 2) } : null]; })) }));
 
-// ── Home.
-// EIA's weekly survey only: BLS files a monthly US average under the same product.
-const weeklyPump = (product) => defs.filter((d) => d.source === 'eia-pet' && d.measure === 'retail_price' && d.product === product && ['us', 'padd'].includes(d.geoType));
-const regionalPump = weeklyPump('gasoline_regular').sort((a, b) => AREA_ORDER[a.geoType] - AREA_ORDER[b.geoType]).map((d) => {
-  const dieselId = weeklyPump('diesel').find((x) => x.geoCode === d.geoCode)?.id;
-  return { area: d.geoName, geoCode: d.geoCode, gasoline: weeklySummary(points.get(d.id)), diesel: dieselId ? weeklySummary(points.get(dieselId)) : null };
-});
-const energyCpi = monthlySummary(series('bls-cpi:CUUR0000SA0E'));
+// ── Europe.
+if (euEnergy.electricity && euCountries.length) {
+  const byPrice = euCountries.filter((c) => current(c, 'electricity') != null).sort((a, b) => a.electricity.value - b.electricity.value), end = (c) => ({ name: c.name, value: c.electricity.value });
+  const { countries: shapes, ...frame } = JSON.parse(await readFile(join(root, 'src/europePaths.json'), 'utf8'));
+  await page('europe', `${BASE}/europe`, {
+    kind: 'europe', eu: euEnergy, high: end(byPrice.at(-1)), low: end(byPrice[0]), countries: europeRows, map: { ...frame, shapes }, europe: EUROPE,
+    dates: { electricity: euEnergy.electricity.date, gas: euEnergy.gas?.date, petrol: euEnergy.petrol?.date, diesel: euEnergy.diesel?.date, wholesale: wholesaleMonth, renewables: europeMix ? 'latest' : null },
+  });
+  await writeFile(join(out, 'downloads/europe.csv'), csv(csvRows(defs.filter((d) => d.source === 'eurostat' || d.source === 'ec-oil').map((d) => d.id))));
+  searchEntries.push({ group: 'Europe', label: 'Energy prices in Europe', hint: 'Map and ranking by country', href: `${BASE}/europe` });
+  for (const c of euCountries) {
+    const rank = (k) => { const all = euCountries.map((o) => current(o, k)).filter((v) => v != null), own = current(c, k); return own == null ? null : [1 + all.filter((v) => v > own).length, all.length]; };
+    const rankOf = (k) => { const all = europeRows.map((r) => r[k]).filter((v) => v != null), own = europeRows.find((r) => r.code === c.code)[k]; return own == null ? null : [1 + all.filter((v) => v > own).length, all.length]; };
+    const ids = PRICES.map((k) => c[k]?.id).filter(Boolean), history = (of) => Object.fromEntries(PRICES.map((k) => [k, of[k] ? points.get(of[k].id) : []]));
+    const { power, mix, euCode, ...rest } = c;
+    const since2019 = Object.fromEntries([['electricity', 'electricity'], ['gas', 'gas'], ['petrol', 'gasoline'], ['diesel', 'diesel']].map(([k, name]) => { const e = EUROPE[name], at = (code) => e?.countries.find((x) => x.code === code)?.since2019 ?? null; return [k, at(euCode) == null ? null : { country: at(euCode), eu: at(EU), us: e.us.since2019 }]; }));
+    await writeFile(join(out, `downloads/europe-${c.slug}.csv`), csv(csvRows(ids)));
+    await page(`europe/${c.slug}`, `${BASE}/europe/${c.slug}`, {
+      kind: 'country', country: rest, eu: euEnergy, since2019, ranks: { ...Object.fromEntries(PRICES.map((k) => [k, rank(k)])), wholesale: rankOf('wholesale'), renewables: rankOf('renewables') },
+      history: history(c), euHistory: Object.fromEntries(PRICES.map((k) => [k, c[k] && euEnergy[k] ? points.get(euEnergy[k].id) : []])),
+      wholesale: power?.history.length ? { month: wholesaleMonth, now: wholesaleNow(power), history: power.history, hours: { thisYear: europePower.thisYear, through: europePower.through, countries: [{ code: c.code, name: c.name, years: power.years }] }, below: power.below } : null,
+      mix: mix ? { keys: europeMix.keys, renewables: renewableShare(mix), ...mix } : null,
+    });
+    searchEntries.push({ group: 'Europe', label: `Energy prices in ${c.name}`, hint: 'Electricity, gas, petrol and diesel', right: `€${c.electricity.value.toFixed(2)}`, href: `${BASE}/europe/${c.slug}` });
+  }
+}
 
-const allCpi = monthlySummary(series('bls-cpi:CUUR0000SA0'));
-const weekly2y = (id) => points.get(id).filter((p) => p[0] >= '2019-08-01');
-await page('home', BASE, {
-  kind: 'home',
-  europe: EUROPE,
-  headlines: { gasoline: fuelHeadlines.gasoline, diesel: fuelHeadlines.diesel, electricity: { ...us.price, price12: us.price12, price12Change: us.price12Change }, bill: { value: us.bill12, change: us.bill12Change }, energyCpi: { month: energyCpi.date, change: energyCpi.yearChange, allItems: allCpi.yearChange } },
-  staples: { from: FROM.slice(0, 7), month: staples[0].points.at(-1)[0], items: staples, ranking, cpi: allItems, regions },
-  pump: { rows: regionalPump, gasoline: weekly2y('eia-pet:EMM_EPMR_PTE_NUS_DPG.W'), diesel: weekly2y('eia-pet:EMD_EPD2D_PTE_NUS_DPG.W') },
-  states: states.map((s) => ({ code: s.code, name: s.name, slug: s.slug, price12: s.price12, price12Change: s.price12Change, priceSince2019: s.priceSince2019, trend: s.trend })),
-  usTrend: us.trend,
-  usSince2019: us.priceSince2019,
-  electricityCpi,
-  electricityCpiTrend,
-});
 const rateCaseStates = [...new Set(rateCases.map((c) => c.state))].map((code) => { const st = states.find((x) => x.code === code); return { code, name: st.name, slug: st.slug }; }).sort((a, b) => a.name.localeCompare(b.name));
 await page('rate-cases', `${BASE}/rate-cases`, { kind: 'rateCases', cases: rateCases.map(rateCaseRow), states: rateCaseStates });
 const caseCsv = ['state,case_id,service,utility,status,filed_date,decision_date,expected_decision,requested_usd_million,requested_percent,approved_usd_million,residential_bill_impact,case_url', ...rateCases.map((c) => [c.state, c.case_id, c.service, c.utility, c.status, c.filed_date, c.decision_date, c.expected_decision, c.requested_revenue_musd, c.requested_percent, c.approved_revenue_musd, c.residential_bill_impact, c.case_url].map((v) => (v == null ? '' : /[",\n]/.test(String(v)) ? `"${String(v).replaceAll('"', '""')}"` : v)).join(','))].join('\n') + '\n';
@@ -1103,14 +1144,6 @@ if (fullTank) {
 INSIGHTS.unshift({ slug: USE_SLUG, title: USE_TITLE, summary: USE_SUMMARY });
 await insightPage(USE_SLUG, usePage);
 await writeFile(join(out, `downloads/${USE_SLUG}.csv`), useCsv);
-// Wholesale electricity prices in Europe by hour, from the power-prices-europe pipeline beside the energy one. The map's
-// outlines travel with this page's data, so no other page loads them.
-const europePower = await (async () => {
-  const file = join(dataset, '../power-prices-europe/out/europePower.json');
-  if (!existsSync(file)) return null;
-  const { countries: shapes, ...frame } = JSON.parse(await readFile(join(root, 'src/europePaths.json'), 'utf8'));
-  return { ...JSON.parse(await readFile(file, 'utf8')), map: { ...frame, shapes } };
-})();
 if (europePower) {
   const e = europePower, slug = 'europe-power-prices-by-hour', title = INSIGHT_META[slug].title;
   INSIGHTS.unshift({ slug, title, summary: `Map of day-ahead power prices in ${e.countries.length} countries, hour by hour, with the hours below zero in each country since ${e.years[0]}.` });
@@ -1126,6 +1159,37 @@ for (const [slug, meta] of Object.entries(INSIGHT_META)) if (!INSIGHTS.some((i) 
   await insightPage(slug, { title: meta.title, unavailable: true });
 }
 await page('insights', `${BASE}/insights`, { kind: 'insights', insights: INSIGHTS.map((i) => ({ ...i, published: INSIGHT_META[i.slug].published, format: INSIGHT_META[i.slug].format })) });
+await page('fuel', `${BASE}/fuel`, { kind: 'fuels', cards: fuelCards, staples: { from: FROM.slice(0, 7), month: staples[0].points.at(-1)[0], items: staples, ranking, cpi: allItems, regions } });
+// ── Home: a card for each topic with its latest figure and its line since 2019, in a section for the US and one for
+// Europe. The detail is on the topic pages.
+const SINCE = '2019-01-01', recent = (id) => points.get(id).filter(([d]) => d >= SINCE);
+const heating = fuelCards.find((c) => c.slug === 'heating-oil');
+const byStatePrice = [...states].sort((a, b) => a.price12 - b.price12), stateEnd = (s) => ({ name: s.name, value: s.price12 });
+// The two maps are drawn once as image files, so their outlines stay out of the page.
+const drawMap = async (name, width, height, shapes, background = '') => {
+  await mkdir(join(out, 'maps'), { recursive: true });
+  await writeFile(join(out, `maps/${name}.svg`), `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}">${background}<g stroke="#6f777b" stroke-width=".7" stroke-linejoin="round">${shapes.map(({ d, fill }) => `<path d="${d}" fill="${fill}"/>`).join('')}</g></svg>`);
+};
+const statePaths = JSON.parse(await readFile(join(root, 'src/usStatePaths.json'), 'utf8'));
+await drawMap('us', 975, 610, states.filter((s) => statePaths[s.code]).map((s) => ({ d: statePaths[s.code].d, fill: STEPS[PRICE_BINS.indexOf(binFor(PRICE_BINS, s.price12, (v) => Math.round(v * 10) / 10))] })));
+const homeEurope = await (async () => {
+  if (!euEnergy.electricity) return null;
+  const { countries: shapes, width, height } = JSON.parse(await readFile(join(root, 'src/europePaths.json'), 'utf8'));
+  const priced = euCountries.filter((c) => current(c, 'electricity') != null).sort((a, b) => a.electricity.value - b.electricity.value), value = new Map(priced.map((c) => [c.code, c.electricity.value]));
+  const bands = bandsOf([...value.values()], 2), end = (c) => ({ name: c.name, value: c.electricity.value });
+  await drawMap('europe', width, height, shapes.map((s) => ({ d: s.d, fill: value.has(s.code) ? STEPS[bands.findIndex((b) => Number(value.get(s.code).toFixed(2)) < b.to)] : '#dfe2e4' })), `<rect width="${width}" height="${height}" fill="#eef2f4"/>`);
+  return { low: end(priced[0]), high: end(priced.at(-1)), cards: Object.fromEntries(['electricity', 'gas', 'petrol', 'diesel'].filter((k) => euEnergy[k]).map((k) => [k, { ...euEnergy[k], points: recent(euEnergy[k].id) }])) };
+})();
+await page('home', BASE, {
+  kind: 'home',
+  headlines: { gasoline: fuelHeadlines.gasoline, diesel: fuelHeadlines.diesel, electricity: { ...us.price, price12: us.price12, price12Change: us.price12Change } },
+  us: {
+    gasoline: recent('eia-pet:EMM_EPMR_PTE_NUS_DPG.W'), diesel: recent('eia-pet:EMD_EPD2D_PTE_NUS_DPG.W'), electricity: us.trend.map(([m, , price]) => [`${m}-01`, price * 100]),
+    heatingOil: heating ? { ...heating.summary, points: recent(heating.id) } : null, low: stateEnd(byStatePrice[0]), high: stateEnd(byStatePrice.at(-1)), highest: byStatePrice.slice(-5).reverse().map((s) => ({ ...stateEnd(s), slug: s.slug })),
+  },
+  europe: homeEurope,
+  insights: INSIGHTS.map((i) => ({ slug: i.slug, title: i.title, summary: i.summary, href: i.href, published: INSIGHT_META[i.slug].published })).sort((a, b) => b.published.localeCompare(a.published)).slice(0, 3),
+});
 await page('about', `${BASE}/about`, { kind: 'about', counts: { series: manifest.series, rows: manifest.rows, states: states.length } });
 // The newest insight, announced in a banner under the navigation on every other page until the date given. Decided
 // here at build time, so the prerendered page and the browser agree. The banner has its own text, about 50

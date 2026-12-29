@@ -63,8 +63,9 @@ const monthOf = (t) => { const d = new Date(t); return `${MONTH_ONLY[d.getUTCMon
 
 // series: [{ label, points: [[iso, value]], compare?, colour?, ink? }]; ink is the end label's colour when the line's is too light for text. context: a thin light line behind the others,
 // with no name, legend entry or tooltip (the other states behind the ones a chart is about). format(v) prints a value in its unit; axis(v) the
-// ticks. `compact` is the card size used on index pages: shorter, no axis titles. `yearly` names a point by its year.
-export default function LineChart({ series, from, to, format, axis = format, yTitle, xTitle, monthly = false, yearly = false, gapDays = 21, label, compact = false, zero = false }) {
+// ticks. `compact` is the card size used on index pages: shorter, no axis titles. `yearly` names a point by its year,
+// when(iso) by its own text.
+export default function LineChart({ series, from, to, format, axis = format, yTitle, xTitle, monthly = false, yearly = false, gapDays = 21, label, compact = false, zero = false, when, ticks = compact ? 3 : 6 }) {
   const canvas = useRef(null);
   const shown = series.map((s) => ({ ...s, points: s.points.filter(([d]) => (!from || d >= from) && (!to || d <= to)) })).filter((s) => s.points.length);
   const named = shown.filter((s) => !s.context);
@@ -80,7 +81,7 @@ export default function LineChart({ series, from, to, format, axis = format, yTi
     // layout, because the chart often mounts before its card has its final width.
     const endLabels = !compact && named.length > 1;
     // zero starts the axis at 0, for a total whose dips would look larger on a cropped axis.
-    const y = scale(zero ? [0, ...all.map((p) => p[1])] : all.map((p) => p[1]), compact ? 3 : narrow ? 5 : 6);
+    const y = scale(zero ? [0, ...all.map((p) => p[1])] : all.map((p) => p[1]), narrow && !compact ? 5 : ticks);
     const chart = new Chart(canvas.current, {
       type: 'line',
       data: {
@@ -131,7 +132,7 @@ export default function LineChart({ series, from, to, format, axis = format, yTi
             filter: (item) => !item.dataset.context,
             displayColors: false, padding: 10, titleFont: { size: 13, weight: '600' }, bodyFont: { size: 12 },
             callbacks: {
-              title: (items) => (yearly ? String(new Date(items[0].parsed.x).getUTCFullYear()) : monthly ? monthOf(items[0].parsed.x) : `Week of ${dayLabel(items[0].parsed.x)}`),
+              title: (items) => (when ? when(new Date(items[0].parsed.x).toISOString().slice(0, 10)) : yearly ? String(new Date(items[0].parsed.x).getUTCFullYear()) : monthly ? monthOf(items[0].parsed.x) : `Week of ${dayLabel(items[0].parsed.x)}`),
               label: (item) => `${named.length > 1 ? `${item.dataset.label}: ` : ''}${format(item.parsed.y)}`,
             },
           },

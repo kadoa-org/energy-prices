@@ -24,6 +24,14 @@ export const METHODS = [
     body: "Utility figures come from EIA-861M and cover utilities with 10,000 or more homes. In retail-choice states such as Texas, Massachusetts and Ohio, they cover only a fraction of homes. When EIA leaves a utility's month blank, its 12-month figures and the years they are compared with leave that month out, and the page names it.",
   },
   {
+    title: "European prices",
+    body: [
+      "Household electricity and gas prices come from Eurostat, twice a year, for a typical home with all taxes included. Pump prices are the EU's weekly averages with taxes. Prices are in euros and not adjusted for inflation.",
+      "Wholesale prices are averages of the hourly day-ahead price. The hours and months follow Central European Time. Italy, Norway, Sweden and Denmark have several price zones, shown as one national average.",
+      "Ranks and maps leave out a country whose latest figure is older than the EU average's. The UK and Switzerland do not report to Eurostat, so only their wholesale price and electricity mix are shown.",
+    ],
+  },
+  {
     title: "Rate cases",
     body: "Requested is the increase a utility filed for. Approved is the first year's increase, where the regulator states it. A figure is shown only where the commission's page prints it.",
   },

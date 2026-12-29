@@ -21,12 +21,13 @@ import TankMap, { worldShare } from './TankMap';
 import { KINDS, PriceAgainstUse, PriceTable, UseBars, UseLines, UseTable, all as allUse, kwh } from './ElectricityUse.jsx';
 import FuelDots from './FuelDots';
 import PowerMap, { BelowZero, HourLines, euros, hourLabel, meanOf } from './PowerMap';
+import { CountryMix, EuropeMap, EuropeRanking, MEASURES, MIX_SOURCES, MeasureSelect, STEPS, europeUrl, mixRows, show, useMeasure } from './Europe';
 import CarRange from './CarRange';
 import { CARS, FAST_CHARGING, FUEL_ORDER, UNITS, carCosts, carFullRange, carRange } from './cars.mjs';
 import { StapleChart, StapleRanking, ValueRanking, monthTime, stapleScales } from './StaplesChart';
-import { BASE, HOME, addDays, addMonths, cents, dataPath, dateLabel, money, monthLabel, number, pctLabel } from './model.mjs';
+import { BASE, HOME, addDays, addMonths, cents, dataPath, dateLabel, eur, halfLabel, money, monthLabel, number, pctLabel, slugify } from './model.mjs';
 import { priceText } from './format.mjs';
-import { electricitySentence, fuelSentence, homeSentence, missingNote, utilitySentence, weekText } from './headline.mjs';
+import { countrySentence, electricitySentence, europeSentence, fuelSentence, missingNote, theCountry, utilitySentence, weekText } from './headline.mjs';
 
 const REPO = 'https://github.com/kadoa-org/energy-prices';
 const stateUrl = (slug) => `${BASE}/electricity/${slug}`;
@@ -51,9 +52,9 @@ export function Shell({ page, children }) {
   const [search, setSearch] = useState(false);
   useEffect(() => { const onKey = (e) => { if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); setSearch((o) => !o); } }; window.addEventListener('keydown', onKey); return () => window.removeEventListener('keydown', onKey); }, []);
   return <><a className="skip-link" href="#main-content">Skip to content</a>
-    <SiteHeader brand="⚡ US Energy Price Monitor" brandHref={HOME} brandSuffix={<a href="https://www.kadoa.com" target="_blank" rel="noreferrer" className="dk-header-link">by Kadoa</a>} right={<span className="header-right"><LiveBadge>Updated weekly</LiveBadge><GitHubButton repo="kadoa-org/energy-prices" /><Button inverse onClick={() => setSearch(true)} aria-label="Search (Cmd+K)">Search <kbd className="header-kbd">⌘K</kbd></Button></span>} />
+    <SiteHeader brand="⚡ Energy Price Monitor" brandHref={HOME} brandSuffix={<a href="https://www.kadoa.com" target="_blank" rel="noreferrer" className="dk-header-link">by Kadoa</a>} right={<span className="header-right"><LiveBadge>Updated weekly</LiveBadge><GitHubButton repo="kadoa-org/energy-prices" /><Button inverse onClick={() => setSearch(true)} aria-label="Search (Cmd+K)">Search <kbd className="header-kbd">⌘K</kbd></Button></span>} />
     <CommandPalette open={search} onClose={() => setSearch(false)} dataPath={dataPath(page?.common)} />
-    <NavBar collapse items={[{ href: HOME, label: 'Overview', active: kind === 'home' }, { href: `${BASE}/fuel`, label: 'Fuel prices', active: kind === 'fuel' || kind === 'fuels' }, { href: `${BASE}/electricity`, label: 'Electricity', active: kind === 'electricity' || kind === 'state' || kind === 'electricityMap' }, { href: `${BASE}/rate-cases`, label: 'Rate cases', active: kind === 'rateCases' }, { href: `${BASE}/insights`, label: 'Insights', active: kind === 'insights' || kind === 'insight' }, { href: `${BASE}/about`, label: 'About the data', end: true, active: kind === 'about' }]} />
+    <NavBar collapse items={[{ href: HOME, label: 'Overview', active: kind === 'home' }, { href: `${BASE}/fuel`, label: 'Fuel prices', active: kind === 'fuel' || kind === 'fuels' }, { href: `${BASE}/electricity`, label: 'Electricity', active: kind === 'electricity' || kind === 'state' || kind === 'electricityMap' }, { href: `${BASE}/europe`, label: 'Europe', active: kind === 'europe' || kind === 'country' }, { href: `${BASE}/rate-cases`, label: 'Rate cases', active: kind === 'rateCases' }, { href: `${BASE}/insights`, label: 'Insights', active: kind === 'insights' || kind === 'insight' }, { href: `${BASE}/about`, label: 'About the data', end: true, active: kind === 'about' }]} />
     {/* The newest insight, on every page but its own; the data build decides what and until when. */}
     {announce && page.key !== announce.key && <PhaseBanner tag="New" label="Insight:" href={announce.href}>{announce.title}</PhaseBanner>}
     <main id="main-content" className="dk-container main">{children}</main><SiteFooter current="energy-prices" /></>;
@@ -63,18 +64,6 @@ export function Loading({ error = false }) {
 }
 
 // ── Overview
-function Headlines({ h }) {
-  const week = `Week of ${dateLabel(h.gasoline.date)}`;
-  return <KeyFigures
-    context={`Fuel prices are for the week of ${dateLabel(h.gasoline.date)}, electricity for the 12 months to ${monthLabel(h.electricity.date)}. Prices are not adjusted for inflation. Consumer prices overall rose ${pctLabel(h.energyCpi.allItems)} in the year to ${monthLabel(h.energyCpi.month)}.`}
-    items={[
-      { label: 'Regular gas', title: `EIA weekly retail price, US average, ${week}`, value: perGallon(h.gasoline.value), note: <><ChangeTag value={h.gasoline.yearChange} size="small" /> on a year ago</> },
-      { label: 'Diesel', title: `EIA weekly retail price, US average, ${week}`, value: perGallon(h.diesel.value), note: <><ChangeTag value={h.diesel.yearChange} size="small" /> on a year ago</> },
-      { label: 'Home electricity', title: `EIA average residential price, US, 12 months to ${monthLabel(h.electricity.date)}`, value: `${cents(h.electricity.price12)} a kWh`, note: <><ChangeTag value={h.electricity.price12Change} size="small" /> on a year ago</> },
-      { label: 'Energy inflation', title: `BLS CPI-U energy, 12 months to ${monthLabel(h.energyCpi.month)}`, value: pctLabel(h.energyCpi.change), note: `Year to ${monthLabel(h.energyCpi.month)}` },
-    ]}
-  />;
-}
 function SinceBase({ staples, common }) {
   const items = staples.items;
   const scales = stapleScales(items);
@@ -90,7 +79,7 @@ function SinceBase({ staples, common }) {
   ];
   return <ChartCard
     id="since-title"
-    title={`Change in energy prices since ${staples.from.slice(0, 4)}`}
+    title={`Change in US energy prices since ${staples.from.slice(0, 4)}`}
     description={`Percent change in average US prices since ${monthLabel(`${staples.from}-01`)}, from BLS.`}
     date={`Up to and including ${monthLabel(`${staples.month}-01`)}`}
     tabs={[
@@ -107,26 +96,6 @@ function SinceBase({ staples, common }) {
       { label: 'Download', content: <><p className="download-intro">The BLS price and CPI series behind this chart, with every other series on the site.</p><AllData common={common} /></> },
     ]}
     footer={<p className="chart-note">Source: <a href="https://www.bls.gov/cpi/factsheets/average-prices.htm" target="_blank" rel="noreferrer">BLS average prices</a> and <a href="https://www.bls.gov/cpi/" target="_blank" rel="noreferrer">Consumer Price Index</a>, US city average. Not adjusted for inflation.</p>}
-  />;
-}
-function Pump({ pump, common }) {
-  const columns = [
-    { key: 'area', header: 'Area', render: (r) => r.area },
-    { key: 'gasoline', header: 'Regular', align: 'right', render: (r) => <><span className="cell-quote">{perGallon(r.gasoline.value)}</span><span className="cell-note"><Change value={r.gasoline.yearChange} /></span></> },
-    { key: 'diesel', header: 'Diesel', align: 'right', render: (r) => (r.diesel ? <><span className="cell-quote">{perGallon(r.diesel.value)}</span><span className="cell-note"><Change value={r.diesel.yearChange} /></span></> : '–') },
-  ];
-  const last = pump.gasoline.at(-1)[0];
-  return <ChartCard
-    id="pump-title"
-    title="Gas and diesel prices"
-    description="US average price a gallon, including taxes. Updated weekly."
-    date={`Up to and including the week of ${dateLabel(last)}`}
-    tabs={[
-      { label: 'Chart', content: <LineChart series={[{ label: 'Regular gas', points: pump.gasoline }, { label: 'Diesel', points: pump.diesel, colour: SERIES_COLOURS[1] }]} format={perGallon} yTitle="Price a gallon" label={`Weekly US retail gasoline and diesel prices since ${monthLabel(pump.gasoline[0][0])}. Regular gasoline was ${perGallon(pump.gasoline.at(-1)[1])} and diesel ${perGallon(pump.diesel.at(-1)[1])} in the week of ${dateLabel(last)}.`} /> },
-      { label: 'By region', short: 'Regions', content: <><p className="dk-hint table-intro">Latest week, with the change on a year ago under each price.</p><DataTable rows={pump.rows} columns={columns} rowKey={(r) => r.geoCode} /></> },
-      { label: 'Download', content: <><p className="download-intro">Every week for every area and grade EIA surveys, as CSV files.</p><div className="download-row"><Download file="fuel-gasoline.csv" common={common}>Gasoline CSV</Download><Download file="fuel-diesel.csv" common={common}>Diesel CSV</Download></div></> },
-    ]}
-    footer={<p className="chart-note">Source: <a href="https://www.eia.gov/petroleum/gasdiesel/" target="_blank" rel="noreferrer">EIA Gasoline and Diesel Fuel Update</a>. <a href={fuelUrl('gasoline')}>Gasoline by area</a> · <a href={fuelUrl('diesel')}>Diesel by area</a></p>}
   />;
 }
 // A panel header holds one line; a longer name would push its chart out of line with the rest of the row.
@@ -180,14 +149,57 @@ function StatesCard({ states, us, month, common, full = false, usTrend, cpi, usS
     ]}
   />;
 }
+// A topic on the overview: the linked title, what the figure is and its date, the figure with its change, and its line
+// since 2019. The whole story is on the page the title links to.
+function TopicCard({ title, href, desc, value, change, points, format, axis, gapDays }) {
+  return <li className="fuel-card topic-card">
+    <h3 className="fuel-card__title"><a href={href}>{title}</a></h3>
+    <p className="fuel-card__desc">{desc}</p>
+    <p className="fuel-card__figure">{value} {change != null && <><ChangeTag value={change} size="small" /> <span className="fuel-card__note">on a year ago</span></>}</p>
+    <LineChart compact series={[{ label: title, points }]} format={format} axis={axis} ticks={4} gapDays={gapDays} label={`${title} since ${points[0][0].slice(0, 4)}. ${desc} ${value}.`} />
+  </li>;
+}
+// A map card, two rows high, with its lowest and highest place under the picture as the ends of the colour key.
+function MapCard({ title, href, desc, src, width, height, low, high, alt, children }) {
+  return <li className="fuel-card topic-card topic-card--map">
+    <h3 className="fuel-card__title"><a href={href}>{title}</a></h3>
+    <p className="fuel-card__desc">{desc}</p>
+    <a className="topic-card__map" href={href} tabIndex={-1} aria-hidden="true"><img src={src} width={width} height={height} alt="" /></a>
+    <p className="govuk-visually-hidden">{alt}</p>
+    <div className="topic-card__key"><span><b>{low.price}</b>{low.name}</span><i aria-hidden="true">{STEPS.map((c) => <em key={c} style={{ background: c }} />)}</i><span><b>{high.price}</b>{high.name}</span></div>
+    {children}
+  </li>;
+}
+const TopicSection = ({ title, href, children }) => <section className="topic-section"><h2>{href ? <a href={href}>{title}</a> : title}</h2>{children}</section>;
 function Overview({ page }) {
+  const { headlines: h, us, europe: e, common } = page, maps = `${dataPath(common)}/maps`;
+  const ends = (x, format) => ({ low: { name: x.low.name, price: format(x.low.value) }, high: { name: x.high.name, price: format(x.high.value) } });
+  const euCard = (k, title, unit, format, home, axis) => e.cards[k] && <TopicCard title={title} href={`${europeUrl()}${k === 'electricity' ? '' : `?show=${k}`}`} desc={`EU average ${unit}, ${home ? halfLabel(e.cards[k].date).toLowerCase() : `week of ${dateLabel(e.cards[k].date)}`}.`} value={format(e.cards[k].value)} change={e.cards[k].yearChange} points={e.cards[k].points} format={format} axis={axis} gapDays={home ? 200 : 45} />;
   return <>
-    <div className="title-block"><h1 className="dk-h1">US Energy Price Monitor</h1><p className="lede">{homeSentence(page.headlines)} Homes paid {cents(page.headlines.electricity.price12)} a kWh for electricity over the 12 months to {monthLabel(page.headlines.electricity.date)}.</p></div>
-    <Headlines h={page.headlines} />
-    <SinceBase staples={page.staples} common={page.common} />
-    <Pump pump={page.pump} common={page.common} />
-    <StatesCard states={page.states} us={{ price12: page.headlines.electricity.price12 }} month={page.headlines.electricity.date} common={page.common} usTrend={page.usTrend} cpi={page.electricityCpi} usSince2019={page.usSince2019} cpiTrend={page.electricityCpiTrend} />
-    {page.europe && <EuropeCard europe={page.europe} common={page.common} id="europe-overview-title" />}
+    <div className="title-block"><h1 className="dk-h1">Energy Price Monitor</h1><p className="lede">Fuel, electricity and gas prices in the United States and Europe, from official sources.</p></div>
+    <TopicSection title="United States">
+      <ul className="fuel-cards topic-cards">
+        <MapCard title="Electricity by state" href={`${BASE}/electricity`} desc={`Average home price a kWh, 12 months to ${monthLabel(h.electricity.date)}.`} src={`${maps}/us.svg`} width={975} height={610} {...ends(us, cents)} alt={`Lowest in ${us.low.name}, ${cents(us.low.value)}, and highest in ${us.high.name}, ${cents(us.high.value)}.`}>
+          <ol className="topic-card__list" aria-label="States with the highest prices">{us.highest.map((r) => <li key={r.slug}><a href={stateUrl(r.slug)}>{r.name}</a><span>{cents(r.value)}</span></li>)}</ol>
+        </MapCard>
+        <TopicCard title="Gasoline" href={fuelUrl('gasoline')} desc={`US average a gallon, regular, week of ${dateLabel(h.gasoline.date)}.`} value={perGallon(h.gasoline.value)} change={h.gasoline.yearChange} points={us.gasoline} format={perGallon} gapDays={35} />
+        <TopicCard title="Diesel" href={fuelUrl('diesel')} desc={`US average a gallon, week of ${dateLabel(h.diesel.date)}.`} value={perGallon(h.diesel.value)} change={h.diesel.yearChange} points={us.diesel} format={perGallon} gapDays={35} />
+        <TopicCard title="Home electricity" href={`${BASE}/electricity`} desc={`US average price a kWh, 12 months to ${monthLabel(h.electricity.date)}.`} value={cents(h.electricity.price12)} change={h.electricity.price12Change} points={us.electricity} format={cents} gapDays={45} />
+        {us.heatingOil && <TopicCard title="Heating oil" href={fuelUrl('heating-oil')} desc={`US average a gallon, week of ${dateLabel(us.heatingOil.date)}. Winter only.`} value={perGallon(us.heatingOil.value)} change={us.heatingOil.yearChange} points={us.heatingOil.points} format={perGallon} gapDays={21} />}
+      </ul>
+    </TopicSection>
+    {e && <TopicSection title="Europe">
+      <ul className="fuel-cards topic-cards">
+        <MapCard title="Electricity by country" href={europeUrl()} desc={`Home price a kWh with taxes, ${halfLabel(e.cards.electricity.date).toLowerCase()}.`} src={`${maps}/europe.svg`} width={1000} height={960} {...ends(e, eur)} alt={`Lowest in ${e.low.name}, ${eur(e.low.value)}, and highest in ${e.high.name}, ${eur(e.high.value)}.`} />
+        {euCard('petrol', 'Petrol', 'a litre with taxes', (v) => eur(v))}
+        {euCard('diesel', 'Diesel', 'a litre with taxes', (v) => eur(v))}
+        {euCard('electricity', 'Home electricity', 'price a kWh with taxes', (v) => eur(v), true, (v) => eur(v, 3))}
+        {euCard('gas', 'Home natural gas', 'price a kWh with taxes', (v) => eur(v, 3), true)}
+      </ul>
+    </TopicSection>}
+    <TopicSection title="Latest insights" href={`${BASE}/insights`}>
+      <ul className="fuel-cards topic-cards topic-cards--three">{page.insights.map((i) => <li className="fuel-card topic-card" key={i.slug}><h3 className="fuel-card__title"><a href={i.href ?? `${BASE}/insights/${i.slug}`}>{i.title}</a></h3><p className="fuel-card__desc">{i.summary}</p></li>)}</ul>
+    </TopicSection>
   </>;
 }
 
@@ -213,7 +225,7 @@ function FuelNav({ current }) {
 }
 function FuelIndex({ page }) {
   return <>
-    <div className="title-block"><h1 className="dk-h1">Fuel prices</h1><p className="lede">{fuelSentence({ fuel: page.cards[0], location: { slug: null }, lines: [{ grade: 'Regular', summary: page.cards[0].summary }] })}</p><p className="dk-hint">Weekly US prices for road and heating fuels, from EIA.</p></div>
+    <div className="title-block"><h1 className="dk-h1">Fuel prices</h1><p className="lede">{fuelSentence({ fuel: page.cards[0], location: { slug: null }, lines: [{ grade: 'Regular', summary: page.cards[0].summary }] })}</p></div>
     <ul className="fuel-cards">
       {page.cards.map((c) => <li className="fuel-card" key={c.slug}>
         <h2 className="fuel-card__title"><a href={fuelUrl(c.slug)}>{c.title}</a></h2>
@@ -223,6 +235,7 @@ function FuelIndex({ page }) {
         <p className="fuel-card__more">{c.areas > 1 ? `${c.areas} areas: regions, states and cities.` : c.grades.join(' and ')}</p>
       </li>)}
     </ul>
+    <SinceBase staples={page.staples} common={page.common} />
   </>;
 }
 // Area type, then area name. Each area is its own page, so choosing one navigates; the type only narrows the names.
@@ -459,8 +472,8 @@ const EUROPE_PRODUCTS = {
   gasoline: { label: 'Petrol', noun: 'pump petrol', unitEU: 'a litre', unitUS: 'a gallon', usPrice: (v) => money(v), euPrice: (v) => `€${v.toFixed(2)}`, source: <>European Commission <a href="https://energy.ec.europa.eu/data-and-analysis/weekly-oil-bulletin_en" target="_blank" rel="noreferrer">Weekly Oil Bulletin</a>, Euro-super 95 with taxes; US regular gasoline from <a href="https://www.eia.gov/petroleum/gasdiesel/" target="_blank" rel="noreferrer">EIA</a>. Euro-super 95 is a grade above US regular</> },
   diesel: { label: 'Diesel', noun: 'pump diesel', unitEU: 'a litre', unitUS: 'a gallon', usPrice: (v) => money(v), euPrice: (v) => `€${v.toFixed(2)}`, source: <>European Commission <a href="https://energy.ec.europa.eu/data-and-analysis/weekly-oil-bulletin_en" target="_blank" rel="noreferrer">Weekly Oil Bulletin</a>, automotive diesel with taxes; US on-highway diesel from <a href="https://www.eia.gov/petroleum/gasdiesel/" target="_blank" rel="noreferrer">EIA</a></> },
 };
-const halfLabel = (iso) => `${iso.slice(5, 7) === '01' ? 'First' : 'Second'} half of ${iso.slice(0, 4)}`;
 const periodLabel = (p) => (p.kind === 'half' ? halfLabel(p.from) : `Average of the 4 weeks from ${dateLabel(p.from)} to ${dateLabel(p.to)}`);
+const countryUrl = (c) => europeUrl(c.code === 'EU27_2020' ? null : slugify(c.name));
 function EuropeCard({ europe, product: fixed, common, id = 'europe-title' }) {
   const available = Object.keys(EUROPE_PRODUCTS).filter((k) => (fixed ? k === fixed : europe[k]));
   const [product, setProduct] = useState(available[0]);
@@ -471,13 +484,13 @@ function EuropeCard({ europe, product: fixed, common, id = 'europe-title' }) {
   const tableRows = [{ code: 'US', name: 'United States', since2019: data.us.since2019, price: `${spec.usPrice(data.us.price)} ${spec.unitUS}` }, ...rows.map((c) => ({ ...c, price: `${spec.euPrice(c.price)} ${spec.unitEU}` }))];
   const picker = !fixed && available.length > 1 && <div className="chart-filters"><FilterSelect label="Energy" value={product} options={available.map((k) => [k, EUROPE_PRODUCTS[k].label])} onChange={setProduct} /></div>;
   return <ChartCard
-    id={id} title={fixed ? 'How the US compares with Europe' : 'US energy prices compared with Europe'}
+    id={id} title={fixed ? 'How the US compares with Europe' : 'Price change since 2019, US and Europe'}
     description={`Change in the price of ${spec.noun} since 2019 in the EU and its members, against the US over the same period.`}
     date={periodLabel(data.period)}
     tabs={[
-      { label: 'Chart', content: <>{picker}<ShowMore total={rows.length} initial={15} noun="countries">{(n) => <ValueRanking rows={rows.slice(0, n).map((c) => ({ name: c.name, value: c.since2019 }))} average={data.us.since2019} averageLabel="United States" format={pctLabel} />}</ShowMore></> },
+      { label: 'Chart', content: <>{picker}<ShowMore total={rows.length} initial={15} noun="countries">{(n) => <ValueRanking rows={rows.slice(0, n).map((c) => ({ name: c.name, value: c.since2019, href: countryUrl(c) }))} average={data.us.since2019} averageLabel="United States" format={pctLabel} />}</ShowMore></> },
       { label: 'Tabular data', short: 'Tabular', content: <>{picker}<DataTable rows={tableRows} rowKey={(r) => r.code} columns={[
-        { key: 'name', header: 'Country', render: (r) => r.name },
+        { key: 'name', header: 'Country', render: (r) => (r.code === 'US' ? r.name : <a className="cell-link" href={countryUrl(r)}>{r.name}</a>) },
         { key: 'since2019', header: 'Since 2019', align: 'right', render: (r) => pctLabel(r.since2019) },
         { key: 'price', header: 'Price', align: 'right', render: (r) => r.price },
       ]} /></> },
@@ -664,7 +677,7 @@ function RateCases({ page }) {
 function About() {
   return <AboutPage
     dataset="energy-prices"
-    lede="Weekly US fuel prices, monthly home electricity and gas prices by state and utility, and utility rate cases."
+    lede="Fuel, electricity and gas prices in the US by state and utility, and in Europe by country, with US utility rate cases."
     steps={[
       { title: 'Monitor', text: 'Kadoa checks EIA, BLS and state agencies for new figures every week.' },
       { title: 'Extract', text: 'It reads government data files and state web pages and pulls out each price and rate case.' },
@@ -679,7 +692,7 @@ function About() {
       { name: 'Eurostat', href: 'https://ec.europa.eu/eurostat/databrowser/view/nrg_pc_204/default/table', what: 'European household electricity and gas prices' },
       { name: 'EU Weekly Oil Bulletin', href: 'https://energy.ec.europa.eu/data-and-analysis/weekly-oil-bulletin_en', what: 'European petrol, diesel and heating oil prices' },
       { name: 'US Census Bureau', href: 'https://www.census.gov/foreign-trade/index.html', what: 'US exports by product, for the gold exports insight' },
-      { name: 'Ember', href: 'https://ember-energy.org/data/european-wholesale-electricity-price-data', what: 'European wholesale electricity prices, CC BY 4.0' },
+      { name: 'Ember', href: 'https://ember-energy.org/data/european-wholesale-electricity-price-data', what: 'European wholesale electricity prices and generation by source, CC BY 4.0' },
       { name: 'Bundesnetzagentur | SMARD.de', href: 'https://www.smard.de/en', what: 'Wholesale electricity prices in Germany and Austria, CC BY 4.0' },
     ]}
     methods={METHODS}
@@ -1882,11 +1895,123 @@ function Insight({ page }) {
   return <View page={page} />;
 }
 
+// ── Europe
+// An overview with a map and a ranking of any measure, then a page for each country. Prices are in euros with all taxes
+// included, as Eurostat and the EU's weekly pump survey publish them.
+const EUROSTAT = (table) => <a href={`https://ec.europa.eu/eurostat/databrowser/view/${table}/default/table`} target="_blank" rel="noreferrer">Eurostat</a>;
+const OIL_BULLETIN = <a href="https://energy.ec.europa.eu/data-and-analysis/weekly-oil-bulletin_en" target="_blank" rel="noreferrer">EU Weekly Oil Bulletin</a>;
+const EMBER_PRICES = <a href="https://ember-energy.org/data/european-wholesale-electricity-price-data" target="_blank" rel="noreferrer">Ember</a>;
+const EMBER_MIX = <a href="https://ember-energy.org/data/monthly-electricity-data/" target="_blank" rel="noreferrer">Ember</a>;
+const SMARD = <a href="https://www.smard.de/en" target="_blank" rel="noreferrer">SMARD.de</a>;
+const yearNote = (f) => (f.yearChange == null ? 'No figure a year ago' : <><ChangeTag value={f.yearChange} size="small" /> on a year ago</>);
+// The four prices people pay, for a country or the EU.
+const priceFigures = (e) => [
+  e.electricity && { label: 'Home electricity', date: halfLabel(e.electricity.date), value: `${eur(e.electricity.value)} a kWh`, note: yearNote(e.electricity) },
+  e.gas && { label: 'Home natural gas', date: halfLabel(e.gas.date), value: `${eur(e.gas.value, 3)} a kWh`, note: yearNote(e.gas) },
+  e.petrol && { label: 'Petrol', date: `Week of ${dateLabel(e.petrol.date)}`, value: `${eur(e.petrol.value)} a litre`, note: yearNote(e.petrol) },
+  e.diesel && { label: 'Diesel', date: `Week of ${dateLabel(e.diesel.date)}`, value: `${eur(e.diesel.value)} a litre`, note: yearNote(e.diesel) },
+];
+
+function Europe({ page }) {
+  const { eu, countries, dates } = page, available = Object.keys(MEASURES).filter((k) => dates[k] && countries.some((c) => c[k] != null));
+  const [measure, setMeasure] = useMeasure(available);
+  const average = ['electricity', 'gas', 'petrol', 'diesel'].includes(measure) ? eu[measure]?.value : null;
+  const select = <MeasureSelect available={available} value={measure} onChange={setMeasure} />;
+  const listed = [...countries].sort((a, b) => a.name.localeCompare(b.name));
+  return <>
+    <div className="title-block"><h1 className="dk-h1">Energy prices in Europe</h1><p className="lede">{europeSentence(page)}</p></div>
+    <KeyFigures heading="EU averages, taxes included" items={priceFigures(eu)} />
+    <ChartCard
+      id="europe-countries" title="Energy prices by country" description="Choose a country to see its prices and history."
+      tabs={[
+        { label: 'Map', content: <>{select}<EuropeMap countries={countries} map={page.map} measure={measure} date={dates[measure]} /></> },
+        { label: 'Ranking', content: <>{select}<EuropeRanking countries={countries} measure={measure} average={average} date={dates[measure]} /></> },
+        { label: 'Tabular data', short: 'Tabular', content: <DataTable rows={listed} rowKey={(c) => c.code} columns={[
+          { key: 'name', header: 'Country', render: (c) => (c.slug ? <a className="cell-link" href={europeUrl(c.slug)}>{c.name}</a> : c.name) },
+          ...available.map((k, i) => ({ key: k, header: { electricity: 'Electricity', gas: 'Gas', petrol: 'Petrol', diesel: 'Diesel', wholesale: 'Wholesale', renewables: 'Renewable' }[k], align: 'right', hideBelow: i > 2 ? 'sm' : undefined, render: (c) => show(k, c[k]) })),
+        ]} /> },
+        { label: 'Download', content: <><p className="download-intro">Household electricity and gas prices since 2007 and weekly pump prices since 2005 for every country, as a CSV file.</p><Download file="europe.csv" common={page.common} /></> },
+      ]}
+      footer={<p className="chart-note">Source: {EUROSTAT('nrg_pc_204')}, {OIL_BULLETIN}, {EMBER_PRICES} and {SMARD}.</p>}
+    />
+    {page.europe && <EuropeCard europe={page.europe} common={page.common} id="europe-us-title" />}
+  </>;
+}
+
+// One price over time in a country against the EU average. Homes' prices come twice a year, pump prices weekly.
+const PUMP = [['petrol', 'Petrol'], ['diesel', 'Diesel'], ['heatingOil', 'Heating oil']];
+function CountryPrice({ page, products, id, title, description, digits, half = false, unit, source }) {
+  const { country: c, history, euHistory } = page, available = products.filter(([k]) => history[k]?.length);
+  const [product, setProduct] = useState(available[0]?.[0]);
+  const [range, setRange] = useState(half ? 'all' : '1825');
+  if (!available.length) return null;
+  const points = history[product], end = points.at(-1)[0], from = range === 'all' ? null : addDays(end, -Number(range));
+  const average = new Map(euHistory[product]), rows = points.filter(([d]) => !from || d >= from).reverse(), format = (v) => eur(v, digits), when = half ? halfLabel : (d) => `Week of ${dateLabel(d)}`;
+  const filters = (available.length > 1 || !half) && <div className="chart-filters">
+    {available.length > 1 && <FilterSelect label="Fuel" value={product} options={available} onChange={setProduct} />}
+    {!half && <FilterSelect value={range} options={RANGES} onChange={setRange} />}
+  </div>;
+  return <ChartCard
+    id={id} title={title} description={description} date={half ? `Up to and including the ${halfLabel(end).toLowerCase()}` : `Up to and including the week of ${dateLabel(end)}`}
+    tabs={[
+      { label: 'Chart', content: <>{filters}<LineChart series={[{ label: 'EU average', points: euHistory[product], compare: true }, { label: c.name, points }]} from={from} to={end} format={format} axis={(v) => eur(v, 2)} yTitle={`Euros ${unit}`} gapDays={half ? 200 : 45} when={when} label={`${title} in ${c.name}, with the EU average.`} /></> },
+      { label: 'Tabular data', short: 'Tabular', content: <>{filters}<ShowMore total={rows.length} initial={half ? 20 : 26} step={52} noun="rows">{(n) => <DataTable rows={rows.slice(0, n)} rowKey={(r) => r[0]} columns={[{ key: 'd', header: half ? 'Period' : 'Week', render: (r) => (half ? halfLabel(r[0]) : dateLabel(r[0])) }, { key: 'v', header: c.name, align: 'right', render: (r) => format(r[1]) }, { key: 'eu', header: 'EU average', align: 'right', render: (r) => (average.has(r[0]) ? format(average.get(r[0])) : '–') }]} />}</ShowMore></> },
+      { label: 'Download', content: <><p className="download-intro">Household electricity and gas prices and weekly pump prices in {theCountry(c.name)}, as a CSV file.</p><Download file={`europe-${c.slug}.csv`} common={page.common} /></> },
+    ]}
+    footer={<p className="chart-note">Source: {source}.</p>}
+  />;
+}
+function Country({ page }) {
+  const { country: c, eu, ranks, since2019, wholesale: w, mix } = page, where = theCountry(c.name), rank = (r) => (r ? `${r[0]} of ${r[1]}` : '–');
+  const against = (k, label, digits) => c[k] && { label, own: eur(c[k].value, digits), eu: eur(eu[k]?.value, digits), rank: rank(ranks[k]) };
+  const changes = [['electricity', 'Home electricity'], ['gas', 'Home natural gas'], ['petrol', 'Petrol'], ['diesel', 'Diesel']].filter(([k]) => since2019[k]).map(([k, label]) => ({ label, ...since2019[k] }));
+  const mixed = mix && mixRows(mix), year = w?.hours.thisYear;
+  return <>
+    <p className="back-link"><a href={europeUrl()}>All countries</a></p>
+    <div className="title-block"><h1 className="dk-h1">Energy prices in {where}</h1><p className="lede">{countrySentence(c)}</p></div>
+    <KeyFigures heading="Prices, taxes included" items={priceFigures(c)} />
+    <Section title={`${c.name} vs the EU`}>
+      <DataTable plain rowKey={(r) => r.label} rows={[against('electricity', 'Home electricity, a kWh'), against('gas', 'Home natural gas, a kWh', 3), against('petrol', 'Petrol, a litre'), against('diesel', 'Diesel, a litre'), against('heatingOil', 'Heating oil, a litre')].filter(Boolean)} columns={[
+        { key: 'label', header: '', render: (r) => r.label }, { key: 'own', header: c.name, align: 'right', render: (r) => r.own }, { key: 'eu', header: 'EU average', align: 'right', render: (r) => r.eu }, { key: 'rank', header: 'Rank, 1 is highest', align: 'right', hideBelow: 'sm', render: (r) => r.rank },
+      ]} />
+    </Section>
+    {changes.length > 0 && <Section title="Price change since 2019">
+      <DataTable plain rowKey={(r) => r.label} rows={changes} columns={[
+        { key: 'label', header: '', render: (r) => r.label }, { key: 'country', header: c.name, align: 'right', render: (r) => changeOrDash(r.country) }, { key: 'eu', header: 'EU', align: 'right', render: (r) => changeOrDash(r.eu) }, { key: 'us', header: 'US', align: 'right', render: (r) => changeOrDash(r.us) },
+      ]} />
+    </Section>}
+    <CountryPrice page={page} products={[['electricity', 'Electricity']]} id="country-electricity" title="Home electricity price" description="Average price a kilowatt-hour for homes using 2,500 to 4,999 kWh a year, all taxes included." half unit="a kWh" source={EUROSTAT('nrg_pc_204')} />
+    <CountryPrice page={page} products={[['gas', 'Natural gas']]} id="country-gas" title="Home natural gas price" description="Average price a kilowatt-hour for homes using 20 to 199 GJ a year, all taxes included." half digits={3} unit="a kWh" source={EUROSTAT('nrg_pc_202')} />
+    <CountryPrice page={page} products={PUMP} id="country-fuel" title="Petrol, diesel and heating oil prices" description="Average price a litre by week, all taxes included." unit="a litre" source={OIL_BULLETIN} />
+    {w && <ChartCard
+      id="country-wholesale" title="Wholesale electricity price" description="Average day-ahead price a megawatt-hour, by month. €100 a megawatt-hour is €0.10 a kWh, before grid fees and taxes." date={`Up to and including ${monthLabel(w.history.at(-1)[0])}`}
+      tabs={[
+        { label: 'Chart', content: <LineChart series={[{ label: c.name, points: w.history }]} format={(v) => euros(v)} yTitle="Euros a MWh" monthly gapDays={45} label={`Wholesale electricity price in ${where} by month.`} /> },
+        { label: 'Tabular data', short: 'Tabular', content: <ShowMore total={w.history.length} initial={24} step={60} noun="months">{(n) => <DataTable rows={[...w.history].reverse().slice(0, n)} rowKey={(r) => r[0]} columns={[{ key: 'd', header: 'Month', render: (r) => monthLabel(r[0]) }, { key: 'v', header: 'Euros a MWh', align: 'right', render: (r) => euros(r[1]) }]} />}</ShowMore> },
+      ]}
+      footer={<p className="chart-note">Source: {['DE', 'AT', 'LU'].includes(c.code) ? <>{EMBER_PRICES}, and {SMARD} from October 2025</> : EMBER_PRICES}.</p>}
+    />}
+    {w?.hours.countries[0].years[year] && <ChartCard
+      id="country-hours" title="Wholesale price by hour of the day" description={`Average price a megawatt-hour at each hour, Central European Time.${w.below[year] ? ` The price was below zero in ${number(w.below[year])} hours of ${year}, to ${dateLabel(w.hours.through)}.` : ''}`}
+      tabs={[{ label: 'Chart', content: <HourLines power={w.hours} only={c.code} /> }]}
+      footer={<p className="chart-note">Source: {['DE', 'AT', 'LU'].includes(c.code) ? <>{EMBER_PRICES}, and {SMARD} from October 2025</> : EMBER_PRICES}. <a href={`${BASE}/insights/europe-power-prices-by-hour`}>All countries by hour</a>.</p>}
+    />}
+    {mix && <ChartCard
+      id="country-mix" title="Electricity generation by source" description={`Renewables made ${whole(mix.renewables)} of the electricity generated in ${where} over the 12 months to ${monthLabel(`${mix.through}-01`)}.`}
+      tabs={[
+        { label: 'Chart', content: <CountryMix mix={mix} /> },
+        { label: 'Tabular data', short: 'Tabular', content: <DataTable rows={MIX_SOURCES.filter((s) => mixed.some((r) => r.parts.find((p) => p.key === s.key).value > 0))} rowKey={(s) => s.key} columns={[{ key: 's', header: 'Source', render: (s) => s.label }, ...[mixed[0], mixed[1], mixed.at(-1)].filter((r, i, all) => r && all.indexOf(r) === i).map((r, i) => ({ key: r.name, header: `${r.name}, TWh`, align: 'right', hideBelow: i === 1 ? 'sm' : undefined, render: (s) => { const v = r.parts.find((p) => p.key === s.key).value; return v < 10 ? v.toFixed(1) : number(Math.round(v)); } }))]} /> },
+      ]}
+      footer={<p className="chart-note">Source: {EMBER_MIX}. Other fossil includes oil and waste. Imported electricity is not counted.</p>}
+    />}
+  </>;
+}
+
 function NotFound() {
   return <><div className="title-block"><h1 className="dk-h1">Page not found</h1><p className="lede">This address has no page. Try one of these.</p></div>
-    <ul className="not-found-links">{[[fuelUrl('gasoline'), 'Gas prices'], [fuelUrl('heating-oil'), 'Heating oil prices'], [fuelUrl('propane'), 'Propane prices'], [`${BASE}/electricity`, 'Electricity prices by state'], [`${BASE}/rate-cases`, 'Utility rate cases'], [`${BASE}/insights`, 'Insights'], [HOME, 'Overview']].map(([href, text]) => <li key={href}><a href={href}>{text}</a></li>)}</ul></>;
+    <ul className="not-found-links">{[[fuelUrl('gasoline'), 'Gas prices'], [fuelUrl('heating-oil'), 'Heating oil prices'], [fuelUrl('propane'), 'Propane prices'], [`${BASE}/electricity`, 'Electricity prices by state'], [`${BASE}/europe`, 'Energy prices in Europe'], [`${BASE}/rate-cases`, 'Utility rate cases'], [`${BASE}/insights`, 'Insights'], [HOME, 'Overview']].map(([href, text]) => <li key={href}><a href={href}>{text}</a></li>)}</ul></>;
 }
 export default function App({ page }) {
-  const View = { notfound: NotFound, home: Overview, fuels: FuelIndex, fuel: Fuel, electricity: Electricity, electricityMap: ElectricityMap, rateCases: RateCases, state: State, utility: Utility, about: About, insights: InsightsIndex, insight: Insight }[page.kind];
+  const View = { notfound: NotFound, home: Overview, fuels: FuelIndex, fuel: Fuel, electricity: Electricity, electricityMap: ElectricityMap, rateCases: RateCases, state: State, utility: Utility, about: About, insights: InsightsIndex, insight: Insight, europe: Europe, country: Country }[page.kind];
   return <Shell page={page}><View page={page} /></Shell>;
 }

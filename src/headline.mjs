@@ -1,6 +1,6 @@
 // The one sentence, title and description each price page leads with: the current price, its date and its place. The page
 // and its search listing read them from here, so they always agree, and scripts/checkData.mjs checks them.
-import { cents, dateLabel, fixed, money, monthLabel } from './model.mjs';
+import { cents, dateLabel, eur, fixed, halfLabel, money, monthLabel } from './model.mjs';
 
 // Search results cut titles at about 60 characters and descriptions at about 155, so each text is written in versions
 // from full to short and the first that fits is used.
@@ -65,3 +65,14 @@ export const missingNote = (u) => (u.missing?.length ? `EIA has no figure for ${
 const rates = (u) => (/\bElectric$/.test(u.name) ? 'Rates' : 'Electricity Rates');
 export const utilityTitle = (u, st) => fit(60, `${u.name} ${rates(u)} in ${st.name}: ${cents(u.price12)} per kWh`, `${u.name} ${rates(u)}, ${st.code}: ${cents(u.price12)} per kWh`, `${u.name} Rates, ${st.code}: ${cents(u.price12)} per kWh`, `${u.name} Rates, ${st.code}`, `${u.name}, ${st.code}`);
 export const utilityDescription = (u, st) => fit(155, `${utilitySentence(u)} ${st.name} average ${cents(st.price12)}.`, utilitySentence(u), `${u.name}: ${cents(u.price12)} a kWh, about ${money(u.bill12, 0)} a month, ${span(u)}.`);
+
+// European countries: homes' electricity from Eurostat, per half year, and pump prices from the EU's weekly survey.
+const inHalf = (iso) => `in the ${halfLabel(iso).toLowerCase()}`;
+export const theCountry = (name) => (name === 'Netherlands' ? 'the Netherlands' : name);
+export const countrySentence = ({ name, electricity: e, petrol: p }) => `Homes in ${theCountry(name)} paid ${eur(e.value)} a kWh for electricity ${inHalf(e.date)}, taxes included.${p ? ` Petrol averaged ${eur(p.value)} a litre in the week of ${dateLabel(p.date)}.` : ''}`;
+export const countryTitle = (c) => fit(60, c.gas && c.petrol && `Energy Prices in ${theCountry(c.name)}: Electricity, Gas, Petrol, Diesel`, c.gas && c.petrol && `Energy Prices in ${theCountry(c.name)}: Electricity, Gas, Petrol`, c.petrol && `Energy Prices in ${theCountry(c.name)}: Electricity, Petrol, Diesel`, `Energy Prices in ${theCountry(c.name)}`);
+export const countryDescription = (c, eu) => {
+  const first = `Homes in ${theCountry(c.name)} paid ${eur(c.electricity.value)} a kWh for electricity ${inHalf(c.electricity.date)}, against ${eur(eu.electricity.value)} in the EU.`;
+  return fit(155, c.gas && c.petrol && `${first} Gas, petrol and diesel prices too.`, c.petrol && `${first} Petrol and diesel too.`, first);
+};
+export const europeSentence = ({ eu, high, low }) => `Homes in the EU paid ${eur(eu.electricity.value)} a kWh for electricity on average ${inHalf(eu.electricity.date)}, from ${eur(low.value)} in ${theCountry(low.name)} to ${eur(high.value)} in ${theCountry(high.name)}.`;

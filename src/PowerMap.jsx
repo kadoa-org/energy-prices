@@ -29,8 +29,8 @@ export const meanOf = (values) => { const v = values.filter((x) => x != null); r
 // Countries whose outline holds a price at this size; the rest show theirs in the card. The smaller ones drop their label
 // on a phone. Positions move a label where the middle of the outline is not the middle of
 // the land, and an outline in the country's own colour keeps a label readable where it runs over the coast.
-const LABELS = { FR: [-6, 0], ES: [0, 0], DE: [0, 4], PL: [0, 0], IT: [-34, -52], GB: [4, 26], SE: [-16, 60], NO: [-62, 118], FI: [6, 50], RO: [0, 0] };
-const SMALL = { PT: [0, 0], IE: [0, 0], AT: [14, 2], CZ: [0, 0], HU: [0, 0], BG: [0, 0], GR: [-30, -34], RS: [0, 0], LT: [0, 0], LV: [6, 0], EE: [4, 0], CH: [-2, 2], DK: [2, 4], SK: [0, 0], NL: [4, 0], BE: [0, 0] };
+export const LABELS = { FR: [-6, 0], ES: [0, 0], DE: [0, 4], PL: [0, 0], IT: [-34, -52], GB: [4, 26], SE: [-16, 60], NO: [-62, 118], FI: [6, 50], RO: [0, 0] };
+export const SMALL = { PT: [0, 0], IE: [0, 0], AT: [14, 2], CZ: [0, 0], HU: [0, 0], BG: [0, 0], GR: [-30, -34], RS: [0, 0], LT: [0, 0], LV: [6, 0], EE: [4, 0], CH: [-2, 2], DK: [2, 4], SK: [0, 0], NL: [4, 0], BE: [0, 0] };
 
 export default function PowerMap({ power }) {
   const { countries, months, thisYear, week, weekFrom, map } = power;
@@ -109,8 +109,9 @@ export default function PowerMap({ power }) {
 
 // The average price at each hour of the day in one country, one line a year.
 const LINE_YEARS = [{ back: 7, colour: '#8a9195', ink: '#505a5f' }, { back: 3, colour: '#28a197', ink: '#1b6f68' }, { back: 0, colour: '#154275', ink: '#154275' }];
-export function HourLines({ power }) {
-  const [code, setCode] = useState('ES');
+// `only` fixes the country, for its own page.
+export function HourLines({ power, only }) {
+  const [code, setCode] = useState(only ?? 'ES');
   const [box, measured] = useWidth(900);
   const width = Math.max(measured, 300), narrow = width < 640, H = narrow ? 320 : 400, left = 46, right = 52, top = 16, bottom = 34;
   const country = power.countries.find((c) => c.code === code);
@@ -121,7 +122,7 @@ export function HourLines({ power }) {
   const ends = lines.map((l) => ({ ...l, y: y(l.values[23]) })).sort((a, b) => a.y - b.y);
   for (let i = 1; i < ends.length; i++) ends[i].y = Math.max(ends[i].y, ends[i - 1].y + 19);
   return <div ref={box} className="hourlines">
-    <div className="chart-filters"><FilterSelect label="Country" value={code} options={power.countries.filter((c) => c.years[power.thisYear]).map((c) => [c.code, c.name])} onChange={setCode} /></div>
+    {!only && <div className="chart-filters"><FilterSelect label="Country" value={code} options={power.countries.filter((c) => c.years[power.thisYear]).map((c) => [c.code, c.name])} onChange={setCode} /></div>}
     <svg width={width} height={H} viewBox={`0 0 ${width} ${H}`} role="img" aria-label={`Average wholesale electricity price in ${country.name} at each hour of the day. ${lines.map((l) => `${l.year}: from ${euros(Math.min(...l.values))} to ${euros(Math.max(...l.values))}`).join('. ')}.`}>
       {ticks.map((v) => <g key={v}><line x1={left} x2={width - right} y1={y(v)} y2={y(v)} stroke={v === 0 ? '#0b0c0c' : '#dfe2e4'} /><text x={0} y={y(v) + 5}>{euros(v)}</text></g>)}
       {[0, 6, 12, 18, 23].map((h) => <text key={h} x={x(h)} y={H - 8} textAnchor="middle">{hourLabel(h)}</text>)}

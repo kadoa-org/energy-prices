@@ -30,7 +30,7 @@ body{margin:0;width:1200px;height:630px;font-family:Arial,Helvetica,sans-serif;c
 .map{position:relative;flex:1}.map div{box-sizing:border-box;padding:5px 6px}.c{display:block;font-size:12px;opacity:.85}.p{display:block;font-size:17px;margin-top:3px}
 .foot{padding:0 48px 22px;font-size:17px;color:#505a5f}
 </style></head><body>
-<div class="bar">⚡ US Energy Price Monitor<span>kadoa.com/energy-prices</span></div>
+<div class="bar">⚡ Energy Price Monitor<span>kadoa.com/energy-prices</span></div>
 <div class="main"><div class="text"><h1>Home electricity prices by state since 2019</h1>
 <div class="fig"><b>+${Math.round(page.us.priceSince2019)}%</b><span>US average, to ${page.us.price12.toFixed(1)}¢ a kWh</span></div>
 <div class="fig"><b>+${Math.round(page.electricityCpi.change)}%</b><span>all prices (inflation)</span></div></div>

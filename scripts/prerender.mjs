@@ -7,7 +7,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import { createServer } from 'vite';
 import { SITE, cents, dateLabel, money, monthLabel, pctLabel } from '../src/model.mjs';
-import { areaName, fit, fuelDescription, fuelTitle, homeSentence, stateDescription, stateTitle, utilityDescription, utilityTitle } from '../src/headline.mjs';
+import { areaName, countryDescription, countryTitle, europeSentence, fit, fuelDescription, fuelTitle, homeSentence, stateDescription, stateTitle, utilityDescription, utilityTitle } from '../src/headline.mjs';
 import { carRange } from '../src/cars.mjs';
 
 const root = resolve(import.meta.dirname, '..'); const dist = join(root, 'dist/energy-prices');
@@ -41,7 +41,7 @@ if (process.env.DATA_SOURCE !== 'cdn' && existsSync(join(local, 'routes.json')))
 const routes = await load('routes');
 const esc = (s) => String(s).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
 const absolute = (p) => (p.startsWith('http') ? p : SITE + p);
-const NAME = 'US Energy Price Monitor';
+const NAME = 'Energy Price Monitor';
 const ORG = { '@type': 'Organization', name: 'Kadoa', url: SITE };
 // The day of the newest figure on a page: its last survey week or month, the newest filing or decision, or the day an
 // insight went live. It is the page's date in the sitemap; pages without figures have none.
@@ -51,6 +51,8 @@ function lastChange(page) {
     case 'home': case 'fuels': return c.lastWeek;
     case 'fuel': return newest(...page.lines.map((l) => l.summary.date), page.survey?.summary.date, ...(page.surveys ?? []).map((r) => r.date));
     case 'state': return page.state.month;
+    case 'europe': return newest(page.eu.electricity.date, page.eu.petrol?.date);
+    case 'country': return newest(page.country.electricity.date, page.country.petrol?.date);
     case 'utility': return page.utility.month;
     case 'electricity': case 'electricityMap': return page.us.month;
     case 'rateCases': return newest(...page.cases.flatMap((x) => [x.filed, x.decided]));
@@ -66,11 +68,11 @@ function seo(page, path) {
   const crumbs = [{ name: NAME, url: `${SITE}/energy-prices` }];
   const dataset = (name, description, extra) => ({ '@context': 'https://schema.org', '@type': 'Dataset', name, description, url: canonical, spatialCoverage: 'United States', license: 'https://www.usa.gov/government-works', creator: ORG, ...(updated ? { dateModified: updated } : {}), ...extra });
   // The link previews come from scripts/ogInsights.mjs and ogMap.mjs, published beside the page data.
-  const image = `${absolute(dataPath)}/${page.kind === 'insight' ? `og-${page.slug}` : page.kind === 'electricityMap' ? 'og-electricity-map' : 'og-image'}.png`;
+  const image = `${absolute(dataPath)}/${page.kind === 'insight' ? `og-${page.slug}` : page.kind === 'electricityMap' ? 'og-electricity-map' : ['europe', 'country'].includes(page.kind) ? 'og-europe' : 'og-image'}.png`;
   let title, description, ld;
   if (page.kind === 'home') {
     const h = page.headlines;
-    title = 'US Energy Prices: Gas, Diesel, Heating Oil and Electricity';
+    title = 'Energy Prices in the US and Europe: Gas, Diesel, Electricity';
     description = fit(155, `${homeSentence(h)} Home electricity cost ${cents(h.electricity.price12)} a kWh. By region and state.`);
     ld = [{ '@context': 'https://schema.org', '@type': 'WebSite', name: NAME, url: canonical, description, publisher: ORG, dateModified: updated }];
   } else if (page.kind === 'fuels') {
@@ -220,11 +222,17 @@ function seo(page, path) {
     description = fit(155, `A gallon of diesel took ${l.dieselMinutes.toFixed(1)} minutes of average US hourly pay in ${monthLabel(`${l.month}-01`)}, regular gas ${l.gasMinutes.toFixed(1)}. Monthly since 1994, from EIA and BLS.`);
     crumbs.push({ name: 'Insights', url: `${SITE}/energy-prices/insights` }, { name: 'Minutes of work per gallon', url: canonical });
     ld = [dataset('Minutes of work per gallon of US diesel and gasoline, monthly since 1994', description, { temporalCoverage: `${page.work.rows[0].month}/${l.month}`, isBasedOn: ['https://www.eia.gov/petroleum/gasdiesel/', 'https://www.bls.gov/ces/'], distribution: [{ '@type': 'DataDownload', encodingFormat: 'text/csv', contentUrl: `${absolute(dataPath)}/downloads/fuel-minutes-of-work.csv` }] })];
+  } else if (page.kind === 'europe' || page.kind === 'country') {
+    const c = page.country, name = c ? `Energy prices in ${c.name}` : 'Energy prices in Europe by country', file = c ? `europe-${c.slug}` : 'europe';
+    title = c ? countryTitle(c) : 'Energy Prices in Europe by Country: Map and Ranking';
+    description = c ? countryDescription(c, page.eu) : fit(155, `${europeSentence(page)} Map by country.`, europeSentence(page));
+    crumbs.push({ name: 'Europe', url: `${SITE}/energy-prices/europe` }, ...(c ? [{ name: c.name, url: canonical }] : []));
+    ld = [dataset(name, description, { spatialCoverage: c ? c.name : 'Europe', license: 'https://creativecommons.org/licenses/by/4.0/', isBasedOn: ['https://ec.europa.eu/eurostat/databrowser/view/nrg_pc_204/default/table', 'https://energy.ec.europa.eu/data-and-analysis/weekly-oil-bulletin_en'], distribution: [{ '@type': 'DataDownload', encodingFormat: 'text/csv', contentUrl: `${absolute(dataPath)}/downloads/${file}.csv` }] })];
   } else if (page.kind === 'notfound') {
-    title = 'Page Not Found: US Energy Price Monitor'; description = 'This address has no page. Find US gas, heating oil, propane and electricity prices here.'; ld = [];
+    title = 'Page Not Found: Energy Price Monitor'; description = 'This address has no page. Find gas, diesel, heating oil and electricity prices in the US and Europe here.'; ld = [];
   } else {
-    title = 'About the US Energy Price Data: Sources and Methods';
-    description = 'Where the energy prices come from (EIA, BLS, state commissions and energy offices), how changes are calculated, and how to download the data.';
+    title = 'About the Energy Price Data: Sources and Methods';
+    description = 'Where the energy prices come from (EIA, BLS, Eurostat, Ember, state agencies), how changes are calculated, and how to download the data.';
     crumbs.push({ name: 'About the data', url: canonical });
     ld = [{ '@context': 'https://schema.org', '@type': 'WebPage', name: title, url: canonical, description }];
   }

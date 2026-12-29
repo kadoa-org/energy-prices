@@ -14,7 +14,7 @@ import { join, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
 import { createGunzip } from 'node:zlib';
 import { areaName, fuelSentence, missingNote } from '../src/headline.mjs';
-import { addMonths, cents, dateLabel, money, monthLabel } from '../src/model.mjs';
+import { addMonths, cents, dateLabel, eur, halfLabel, money, monthLabel } from '../src/model.mjs';
 
 const AGENT = 'Kadoa datasets research bot';
 const root = resolve(import.meta.dirname, '..'), data = join(root, 'public/data');
@@ -41,9 +41,9 @@ const routes = await load('routes.json'), pages = [];
 for (const route of routes) {
   if (!existsSync(join(data, `${route.key}.json`))) { bad(route.path, 'has no page data'); continue; }
   const page = await load(`${route.key}.json`); pages.push({ route, page });
-  const file = { fuel: () => `fuel-${page.fuel.slug}`, state: () => `electricity-${page.state.slug}`, utility: () => `utility-${page.state.slug}-${page.utility.slug}`, rateCases: () => 'rate-cases', insight: () => (page.unavailable ? null : page.slug), home: () => 'energy-prices' }[page.kind]?.();
+  const file = { fuel: () => `fuel-${page.fuel.slug}`, state: () => `electricity-${page.state.slug}`, utility: () => `utility-${page.state.slug}-${page.utility.slug}`, rateCases: () => 'rate-cases', europe: () => 'europe', country: () => `europe-${page.country.slug}`, insight: () => (page.unavailable ? null : page.slug), home: () => 'energy-prices' }[page.kind]?.();
   if (file && !existsSync(join(data, `downloads/${file}.csv`))) bad(route.path, `needs downloads/${file}.csv`);
-  const card = page.kind === 'insight' ? `og-${page.slug}.png` : page.kind === 'electricityMap' ? 'og-electricity-map.png' : 'og-image.png';
+  const card = page.kind === 'insight' ? `og-${page.slug}.png` : page.kind === 'electricityMap' ? 'og-electricity-map.png' : ['europe', 'country'].includes(page.kind) ? 'og-europe.png' : 'og-image.png';
   if (!existsSync(join(data, card))) bad(route.path, `needs the link preview ${card}`);
   if (page.unavailable) console.error(`${route.path} has no data and says so`);
 }
@@ -81,9 +81,9 @@ for (const [key, page] of fuels) for (const r of page.compare) agree(`/fuel/${ke
 for (const c of of('fuels')[0].page.cards) agree('/fuel', c.slug, null, c.summary.value, c.summary.date);
 for (const slug of ['gasoline', 'diesel']) {
   agree('/', slug, null, home.headlines[slug].value, home.headlines[slug].date);
-  for (const r of home.pump.rows) if (r[slug]) agree('/', slug, fuels.get(`${slug}/`).locations.find((l) => l.name === r.area).slug, r[slug].value, r[slug].date);
 }
-for (const s of home.staples.items) show('/', s.name, s.seriesId, `${home.staples.month}-01`, s.price);
+const { staples } = of('fuels')[0].page;
+for (const s of staples.items) show('/fuel', s.name, s.seriesId, `${staples.month}-01`, s.price);
 
 // Twelve months of revenue over twelve months of sales, and the mean monthly bill. A state's withheld sales are worked
 // out from its revenue and price; a utility's blank months (two at most) are left out and named on its page.
@@ -116,6 +116,16 @@ const cases = JSON.parse(await readFile(join(dir, manifest.files.rateCases), 'ut
 for (const c of cases) if (!shownCases.some((s) => s.caseId === c.case_id && s.service === c.service && s.status === c.status && s.requested === c.requested_revenue_musd && s.approved === c.approved_revenue_musd && s.decided === c.decision_date)) bad('/rate-cases', `${c.case_id} differs from the export`);
 if (cases.length !== shownCases.length) bad('/rate-cases', `${shownCases.length} cases, the export has ${cases.length}`);
 
+// Each country's prices are its newest in the export, and the map and the country's own page agree.
+const europe = of('europe')[0]?.page, EUROPE_IDS = { electricity: 'eurostat:nrg_pc_204', gas: 'eurostat:nrg_pc_202' }, PUMP_IDS = { petrol: 'euro95', diesel: 'diesel', heatingOil: 'heating_oil' };
+if (europe && of('country').length !== [...defs.keys()].filter((id) => id.startsWith('eurostat:nrg_pc_204.') && !id.endsWith('.EU27_2020')).length) bad('/europe', `${of('country').length} country pages, not one for each country in the export`);
+for (const { route, page: { country: c, eu } } of of('country')) for (const [geo, figures] of [[c.code === 'GR' ? 'EL' : c.code, c], ['EU27_2020', eu]]) {
+  for (const [k, table] of Object.entries(EUROPE_IDS)) if (figures[k]) show(route.path, `${geo} ${k}`, `${table}.${geo}`, figures[k].date, figures[k].value);
+  for (const [k, product] of Object.entries(PUMP_IDS)) if (figures[k]) show(route.path, `${geo} ${k}`, `ec-oil:${geo}.${product}`, figures[k].date, figures[k].value);
+  const row = geo === 'EU27_2020' ? null : europe.countries.find((r) => r.code === c.code);
+  if (row) for (const k of ['electricity', 'gas', 'petrol', 'diesel']) if (row[k] !== null && row[k] !== c[k].value) bad(route.path, `${k} ${c[k].value}, the map has ${row[k]}`);
+}
+
 // 3. What the built pages say: the title, the search description and the first sentence carry the figure, its date and place.
 let read = 0;
 if (flag('pages')) {
@@ -142,7 +152,10 @@ if (flag('pages')) {
       known = [money(f.bill12, 0)];
       const allowed = [f.price12, (page.us ?? page.state).price12].map(cents);
       for (const v of `${title} ${description}`.match(/[\d.]+¢/g) ?? []) if (!allowed.includes(v)) bad(route.path, `says ${v}, which is not its price`);
-    } else if (page.kind === 'home') { says('description', description, money(home.headlines.gasoline.value), money(home.headlines.diesel.value), dateLabel(home.headlines.gasoline.date), cents(home.headlines.electricity.price12)); for (const r of home.pump.rows) says('page', body, money(r.gasoline.value)); }
+    } else if (page.kind === 'europe' || page.kind === 'country') {
+      const f = page.country ?? page.eu;
+      says('description', description, eur(f.electricity.value)); says('first sentence', lede, eur(f.electricity.value), halfLabel(f.electricity.date).toLowerCase()); if (page.country) says('title', title, page.country.name);
+    } else if (page.kind === 'home') { says('description', description, money(home.headlines.gasoline.value), money(home.headlines.diesel.value), dateLabel(home.headlines.gasoline.date), cents(home.headlines.electricity.price12)); says('page', body, money(home.headlines.gasoline.value), money(home.headlines.diesel.value), cents(home.headlines.electricity.price12), ...(home.europe ? [eur(home.europe.cards.electricity.value)] : [])); }
     else if (page.kind === 'rateCases') says('title', title, String(page.cases.filter((c) => c.status === 'pending').length));
     if (known) for (const v of `${title} ${description}`.match(/\$[\d,.]*\d/g) ?? []) if (!known.includes(v)) bad(route.path, `says ${v}, which is not its price`);
   }

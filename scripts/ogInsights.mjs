@@ -152,16 +152,16 @@ if (tank) {
 // The card every other page shares, with this week's US prices.
 const { headlines: h } = JSON.parse(readFileSync(join(data, 'home.json'), 'utf8'));
 images.push({
-  out: join(data, 'og-image.png'), title: 'US energy prices', source: 'EIA',
+  out: join(data, 'og-image.png'), title: 'Energy prices', source: 'EIA',
   key: `US averages, week of ${dateLabel(h.gasoline.date)}. Electricity: 12 months to ${monthLabel(h.electricity.date)}.`,
   figures: [{ value: money(h.gasoline.value), label: 'Regular gas, a gallon', colour: BLUE }, { value: money(h.diesel.value), label: 'Diesel, a gallon', colour: ORANGE }, { value: cents(h.electricity.price12), label: 'Home electricity, a kWh', colour: TEAL }],
 });
 // An insight without data still has its address, so it gets a card with its title.
 for (const { slug, title } of JSON.parse(readFileSync(join(data, 'insights.json'), 'utf8')).insights) {
   const out = join(data, `og-${slug}.png`);
-  if (!images.some((i) => i.out === out) && !existsSync(out)) images.push({ out, title, source: 'US Energy Price Monitor' });
+  if (!images.some((i) => i.out === out) && !existsSync(out)) images.push({ out, title, source: 'Energy Price Monitor' });
 }
 // Headless Chrome fails to render a page now and then, so each image gets three tries.
 for (const image of images) for (let attempt = 1; ; attempt++) {
-  try { renderOgImages({ name: 'US Energy Price Monitor', icon: '⚡', url: 'kadoa.com/energy-prices' }, [image]); break; } catch (error) { if (attempt === 3) throw error; }
+  try { renderOgImages({ name: 'Energy Price Monitor', icon: '⚡', url: 'kadoa.com/energy-prices' }, [image]); break; } catch (error) { if (attempt === 3) throw error; }
 }
