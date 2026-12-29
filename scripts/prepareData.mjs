@@ -1,5 +1,5 @@
 // Builds the site's data files from the energy pipeline export: one JSON file per page and CSV downloads.
-import { createReadStream, createWriteStream } from 'node:fs';
+import { createReadStream, createWriteStream, existsSync } from 'node:fs';
 import { copyFile, mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
@@ -72,6 +72,7 @@ const INSIGHT_META = {
   'largest-electricity-source-by-state': { published: '2026-12-21', format: 'chart' },
   'full-tank-share-of-pay': { published: '2026-12-22', format: 'chart', title: 'Cost of a full tank as a share of take-home pay' },
   'electricity-use-per-person-by-state': { published: '2026-12-29', format: 'chart' },
+  'europe-power-prices-by-hour': { published: '2026-12-29', format: 'chart', title: 'Wholesale electricity prices in Europe by hour of the day' },
 };
 const insightPage = (slug, body) => {
   const meta = INSIGHT_META[slug];
@@ -1102,6 +1103,22 @@ if (fullTank) {
 INSIGHTS.unshift({ slug: USE_SLUG, title: USE_TITLE, summary: USE_SUMMARY });
 await insightPage(USE_SLUG, usePage);
 await writeFile(join(out, `downloads/${USE_SLUG}.csv`), useCsv);
+// Wholesale electricity prices in Europe by hour, from the power-prices-europe pipeline beside the energy one. The map's
+// outlines travel with this page's data, so no other page loads them.
+const europePower = await (async () => {
+  const file = join(dataset, '../power-prices-europe/out/europePower.json');
+  if (!existsSync(file)) return null;
+  const { countries: shapes, ...frame } = JSON.parse(await readFile(join(root, 'src/europePaths.json'), 'utf8'));
+  return { ...JSON.parse(await readFile(file, 'utf8')), map: { ...frame, shapes } };
+})();
+if (europePower) {
+  const e = europePower, slug = 'europe-power-prices-by-hour', title = INSIGHT_META[slug].title;
+  INSIGHTS.unshift({ slug, title, summary: `Map of day-ahead power prices in ${e.countries.length} countries, hour by hour, with the hours below zero in each country since ${e.years[0]}.` });
+  await insightPage(slug, { title, power: e });
+  // Summaries only: the hourly prices belong to the exchanges, and Ember's page has them.
+  const lines = ['country,year,hours_below_zero', ...e.countries.flatMap((c) => Object.entries(c.below).map(([y, n]) => [c.name, y, n].join(',')))];
+  await writeFile(join(out, `downloads/${slug}.csv`), lines.join('\n') + '\n');
+}
 // A published insight whose data is missing keeps its address and says so, rather than turning into a 404.
 for (const [slug, meta] of Object.entries(INSIGHT_META)) if (!INSIGHTS.some((i) => i.slug === slug)) {
   console.error(`Insight ${slug} has no data in this export; its page says so`);
@@ -1114,9 +1131,9 @@ await page('about', `${BASE}/about`, { kind: 'about', counts: { series: manifest
 // here at build time, so the prerendered page and the browser agree. The banner has its own text, about 50
 // characters with the number first, so it fits a phone in one or two lines; the page keeps the full title.
 const ANNOUNCE = {
-  slug: USE_SLUG,
+  slug: 'europe-power-prices-by-hour',
   until: '2027-01-29',
-  text: 'Electricity use per person by state since 1960',
+  text: europePower && 'Electricity prices across Europe, hour by hour',
 };
 const announced = INSIGHTS.find((i) => i.slug === ANNOUNCE.slug);
 if (announced && ANNOUNCE.text && new Date().toISOString().slice(0, 10) <= ANNOUNCE.until) common.announce = { key: `insights/${announced.slug}`, href: announced.href ?? `${BASE}/insights/${announced.slug}`, title: ANNOUNCE.text };

@@ -20,6 +20,7 @@ import { TANK_GALLONS, TANK_LITERS } from './fullTank.mjs';
 import TankMap, { worldShare } from './TankMap';
 import { KINDS, PriceAgainstUse, PriceTable, UseBars, UseLines, UseTable, all as allUse, kwh } from './ElectricityUse';
 import FuelDots from './FuelDots';
+import PowerMap, { BelowZero, HourLines, euros, hourLabel, meanOf } from './PowerMap';
 import CarRange from './CarRange';
 import { CARS, FAST_CHARGING, FUEL_ORDER, UNITS, carCosts, carFullRange, carRange } from './cars.mjs';
 import { StapleChart, StapleRanking, ValueRanking, monthTime, stapleScales } from './StaplesChart';
@@ -678,6 +679,8 @@ function About() {
       { name: 'Eurostat', href: 'https://ec.europa.eu/eurostat/databrowser/view/nrg_pc_204/default/table', what: 'European household electricity and gas prices' },
       { name: 'EU Weekly Oil Bulletin', href: 'https://energy.ec.europa.eu/data-and-analysis/weekly-oil-bulletin_en', what: 'European petrol, diesel and heating oil prices' },
       { name: 'US Census Bureau', href: 'https://www.census.gov/foreign-trade/index.html', what: 'US exports by product, for the gold exports insight' },
+      { name: 'Ember', href: 'https://ember-energy.org/data/european-wholesale-electricity-price-data', what: 'European wholesale electricity prices, CC BY 4.0' },
+      { name: 'Bundesnetzagentur | SMARD.de', href: 'https://www.smard.de/en', what: 'Wholesale electricity prices in Germany and Austria, CC BY 4.0' },
     ]}
     methods={METHODS}
     corrections={<>Found an error? <a href={`${REPO}/issues`}>Open an issue on GitHub</a>.</>}
@@ -1823,7 +1826,56 @@ function ElectricityUseInsight({ page }) {
   </>;
 }
 
-const INSIGHT_VIEWS = { 'electricity-use-per-person-by-state': ElectricityUseInsight, 'full-tank-share-of-pay': FullTankInsight, 'largest-electricity-source-by-state': StateGenerationInsight, 'nuclear-power-by-country': NuclearInsight, 'energy-inflation-2026': EnergyInflationInsight, 'world-energy-by-source': WorldEnergyInsight, 'fossil-co2-2026': FossilCo2Insight, 'data-center-grid-costs': DataCenterGridInsight, 'car-fuel-costs': CarFuelInsight, 'pjm-power-prices': PjmPricesInsight, 'investor-owned-utilities': UtilityOwnershipInsight, 'gold-top-export': GoldExportsInsight, 'eu-oil-gas-imports': EuImportsInsight, 'fuel-minutes-of-work': FuelWorkInsight };
+// Wholesale electricity prices in Europe through the day: a map that plays, the hours below zero, and one country's day.
+function EuropePowerInsight({ page }) {
+  const e = page.power, y = e.thisYear;
+  const day = Array.from({ length: 24 }, (_, h) => meanOf(e.countries.map((c) => c.years[y]?.[h])));
+  const low = day.indexOf(Math.min(...day)), high = day.indexOf(Math.max(...day));
+  const ranked = e.countries.filter((c) => c.below[y] != null).sort((a, b) => b.below[y] - a.below[y]), [first, second] = ranked;
+  const years = [y - 7, y - 3, y - 2, y - 1, y];
+  return <>
+    <div className="title-block"><h1 className="dk-h1">{page.title}</h1><p className="lede">Across {e.countries.filter((c) => c.years[y]).length} countries, power was cheapest at {hourLabel(low)} in {y}, at {euros(day[low])} per megawatt-hour on average, and most expensive at {hourLabel(high)}, at {euros(day[high])}.</p></div>
+    <ChartCard
+      id="europe-power-map"
+      title="Day-ahead electricity price by country"
+      description="Euros per megawatt-hour at each hour, Central European Time."
+      tabs={[
+        { label: 'Map', content: <PowerMap power={e} /> },
+        { label: 'Tabular data', short: 'Tabular', content: <ShowMore total={e.countries.filter((c) => c.years[y]).length} initial={15} noun="countries">{(n) => <DataTable rows={e.countries.filter((c) => c.years[y]).slice(0, n)} rowKey={(c) => c.code} columns={[{ key: 'name', header: `Average in ${y}`, render: (c) => c.name }, ...[3, 8, low, high].map((h, i) => ({ key: String(h), header: hourLabel(h), align: 'right', hideBelow: i < 1 ? 'sm' : undefined, render: (c) => euros(c.years[y][h]) }))]} />}</ShowMore> },
+      ]}
+    />
+    <ChartCard
+      id="europe-power-below-zero"
+      title="Hours with prices below zero"
+      description={`${first.name} had ${first.below[y]} such hours in ${y} and ${second.name} ${second.below[y]}. Producers pay to feed in power during these hours.`}
+      tabs={[
+        { label: 'Chart', content: <BelowZero power={e} bars={ValueBars} /> },
+        { label: 'Tabular data', short: 'Tabular', content: <ShowMore total={ranked.length} initial={15} noun="countries">{(n) => <DataTable rows={ranked.slice(0, n)} rowKey={(c) => c.code} columns={[{ key: 'name', header: 'Country', render: (c) => c.name }, ...years.map((v, i) => ({ key: String(v), header: String(v), align: 'right', hideBelow: i < 2 ? 'sm' : undefined, render: (c) => c.below[v] ?? '–' }))]} />}</ShowMore> },
+        { label: 'Download', content: <><p className="download-intro">Hours below zero in each country and year since {e.years[0]}, as a CSV file.</p><Download file={`${page.slug}.csv`} common={page.common} /></> },
+      ]}
+    />
+    <ChartCard
+      id="europe-power-day"
+      title="Average price by hour of the day"
+      description={`Euros per megawatt-hour in ${y - 7}, ${y - 3} and ${y}, Central European Time.`}
+      tabs={[{ label: 'Chart', content: <HourLines power={e} /> }]}
+    />
+    <section className="insight-notes">
+      <SectionHeading>About the data</SectionHeading>
+      <ul>
+        <li>These are wholesale prices, set the day before in an auction for each hour. Home bills add grid fees, taxes and the supplier&apos;s costs. €100 per megawatt-hour is 10 euro cents per kilowatt-hour.</li>
+        <li>Prices come from <a href="https://ember-energy.org/data/european-wholesale-electricity-price-data" target="_blank" rel="noreferrer">Ember</a> (CC BY 4.0), which cleans figures from ENTSO-E and the British and Irish markets. We averaged them by hour, month and year.</li>
+        <li>Germany, Austria and Luxembourg use Bundesnetzagentur | <a href="https://www.smard.de/en" target="_blank" rel="noreferrer">SMARD.de</a> (CC BY 4.0) from October 2025, because Ember&apos;s figures for the first two then include a second, smaller auction.</li>
+        <li>Italy, Norway, Sweden and Denmark have several price zones, shown here as one national average. A single zone can be far higher or lower, and can fall below zero when the average does not.</li>
+        <li>Since October 2025 most markets set prices every 15 minutes. An hour is the average of its four quarters, and counts as below zero when that average is.</li>
+        <li>Averages across countries count each country equally. A country without prices for at least 95% of a period is hatched, and British prices arrive several days late. Moldova is left out because its prices look unreliable.</li>
+        <li>{y} runs to {dateLabel(e.through)}. Map outlines: Natural Earth.</li>
+      </ul>
+    </section>
+  </>;
+}
+
+const INSIGHT_VIEWS = { 'europe-power-prices-by-hour': EuropePowerInsight, 'electricity-use-per-person-by-state': ElectricityUseInsight, 'full-tank-share-of-pay': FullTankInsight, 'largest-electricity-source-by-state': StateGenerationInsight, 'nuclear-power-by-country': NuclearInsight, 'energy-inflation-2026': EnergyInflationInsight, 'world-energy-by-source': WorldEnergyInsight, 'fossil-co2-2026': FossilCo2Insight, 'data-center-grid-costs': DataCenterGridInsight, 'car-fuel-costs': CarFuelInsight, 'pjm-power-prices': PjmPricesInsight, 'investor-owned-utilities': UtilityOwnershipInsight, 'gold-top-export': GoldExportsInsight, 'eu-oil-gas-imports': EuImportsInsight, 'fuel-minutes-of-work': FuelWorkInsight };
 function Insight({ page }) {
   if (page.unavailable) return <><div className="title-block"><h1 className="dk-h1">{page.title}</h1><p className="lede">The data behind this chart is not available at the moment.</p></div><p><a href={`${BASE}/insights`}>All insights</a></p></>;
   const View = INSIGHT_VIEWS[page.slug];

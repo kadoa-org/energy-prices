@@ -147,6 +147,12 @@ function seo(page, path) {
     description = fit(155, `North Dakota used ${n(use('ND'))} kWh of electricity per person in ${p.last} and California ${n(use('CA'))}. Every state since ${p.first}, split into homes, businesses and industry.`);
     crumbs.push({ name: 'Insights', url: `${SITE}/energy-prices/insights` }, { name: 'Electricity use per person', url: canonical });
     ld = [dataset(`Electricity use per person by US state, yearly since ${p.first}`, description, { temporalCoverage: `${p.first}/${p.last}`, isBasedOn: [p.seds, p.eia861, p.census], distribution: [{ '@type': 'DataDownload', encodingFormat: 'text/csv', contentUrl: `${absolute(dataPath)}/downloads/${page.slug}.csv` }] })];
+  } else if (page.kind === 'insight' && page.slug === 'europe-power-prices-by-hour') {
+    const e = page.power, top = [...e.countries].filter((c) => c.below[e.thisYear]).sort((x, y) => y.below[e.thisYear] - x.below[e.thisYear])[0];
+    title = 'Electricity Prices in Europe by Hour: Map by Country';
+    description = fit(155, `Map of wholesale electricity prices in ${e.countries.length} European countries, hour by hour. ${top.name} had ${top.below[e.thisYear]} hours below zero in ${e.thisYear}.`);
+    crumbs.push({ name: 'Insights', url: `${SITE}/energy-prices/insights` }, { name: 'Electricity prices in Europe by hour', url: canonical });
+    ld = [dataset('Hours with wholesale electricity prices below zero in European countries, by year', description, { spatialCoverage: 'Europe', license: 'https://creativecommons.org/licenses/by/4.0/', temporalCoverage: `${e.years[0]}-01-01/${e.through}`, isBasedOn: ['https://ember-energy.org/data/european-wholesale-electricity-price-data', 'https://www.smard.de/en'], distribution: [{ '@type': 'DataDownload', encodingFormat: 'text/csv', contentUrl: `${absolute(dataPath)}/downloads/${page.slug}.csv` }] })];
   } else if (page.kind === 'insight' && page.slug === 'full-tank-share-of-pay') {
     const t = page.tank, at = (code) => `${t.rows.find((r) => r.code === code).gas.share.toFixed(1)}%`;
     title = 'Cost of a Full Tank of Gas as a Share of Pay, by Country';

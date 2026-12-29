@@ -544,3 +544,17 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,su
 @media (max-width:760px){.use-why__grid{grid-template-columns:minmax(0,1fr);gap:20px}}
 .pricedots__plot{position:relative}.pricedots svg{display:block}.pricedots__name{font-size:14px;fill:#0b0c0c;paint-order:stroke;stroke:#fff;stroke-width:4px;stroke-linejoin:round;pointer-events:none}@media (max-width:640px){.pricedots__name{stroke:#f3f2f1}}
 .pricedots__card{bottom:auto;left:auto;white-space:nowrap}
+/* Hourly power prices in Europe (PowerMap.jsx). */
+.powermap__now{display:flex;align-items:baseline;gap:4px 16px;flex-wrap:wrap;margin:0 0 12px}.powermap__now strong{font-size:36px;line-height:1.1;font-variant-numeric:tabular-nums;min-width:3.4em}.powermap__now span{font-size:19px;color:var(--dk-muted)}
+.powermap .explorer__map{max-width:820px;margin:0 auto;background:#eef2f4}
+.powermap__land{fill:#dfe2e4;stroke:#fff;stroke-width:1}.powermap__country{stroke:#6f777b;stroke-width:.6}.powermap__country.is-hover{stroke:#0b0c0c;stroke-width:2.5}
+.powermap__label{font-size:19px;font-weight:700;font-variant-numeric:tabular-nums;text-anchor:middle;pointer-events:none;paint-order:stroke;stroke-width:6;stroke-linejoin:round}
+.powermap__key{display:flex;list-style:none;margin:0 0 16px;padding:0;font-size:16px;max-width:820px}.powermap__key li{flex:1;margin:0}.powermap__key i{display:block;height:14px;margin-bottom:4px;box-shadow:inset 0 0 0 1px rgba(11,12,12,.18)}
+.powermap__scrub{flex:1;min-width:0}.powermap__scrub svg{display:block;width:100%;height:64px}.powermap__scrub input[type=range]{width:100%;margin:0;display:block;accent-color:#1d70b8}
+.powermap__ticks{display:flex;justify-content:space-between;font-size:16px;color:var(--dk-muted);font-variant-numeric:tabular-nums}
+.powermap .explorer__time{align-items:flex-end}.powermap .explorer__play{width:48px;height:48px;font-size:20px;flex:none;margin-bottom:22px}
+.powermap__card b{font-size:21px}
+.hourlines text{font-size:16px;fill:#505a5f;font-variant-numeric:tabular-nums}.hourlines .hourlines__name{font-weight:700}
+@media (max-width:640px){.powermap .explorer__map svg{width:100%;margin-left:0}.powermap__label{font-size:34px}.powermap__label--small{display:none}.powermap__key{font-size:14px}.powermap__now strong{font-size:30px}}
+/* Colours fade only while the map plays: a jump to another period would pass through colours of other bands. */
+@media (prefers-reduced-motion:no-preference){.is-playing .powermap__country{transition:fill .3s linear}.is-playing .powermap__label{transition:stroke .3s linear}}

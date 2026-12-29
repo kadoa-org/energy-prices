@@ -12,7 +12,7 @@
     "test": "bun test tests",
     "check": "bun scripts/checkData.mjs",
     "publish": "bun run data && bun run og && bun run check --published && bun scripts/publishData.mjs",
-    "og": "bun scripts/ogMap.mjs && bun scripts/ogGeneration.mjs && bun scripts/ogInsights.mjs"
+    "og": "bun scripts/ogMap.mjs && bun scripts/ogGeneration.mjs && bun scripts/ogEurope.mjs && bun scripts/ogInsights.mjs"
   },
   "dependencies": {
     "chart.js": "^4.5.1",
