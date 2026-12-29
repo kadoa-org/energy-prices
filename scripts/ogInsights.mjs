@@ -129,6 +129,15 @@ if (nuclear) {
     figures: [['China', BLUE], ['Japan', ORANGE], ['Germany', ORANGE]].map(([name, colour]) => ({ value: signed(d(name)), label: name, colour })),
   });
 }
+const usage = load('electricity-use-per-person-by-state');
+if (usage) {
+  const { states, study: p } = usage.use, sum = (s) => s.rows.at(-1).reduce((a, v) => a + v, 0);
+  images.push({
+    out: join(data, 'og-electricity-use-per-person-by-state.png'), title: usage.title, source: 'EIA, Census Bureau',
+    key: `kWh per person in ${p.last}: homes, businesses and industry.`,
+    rows: states.filter((s) => ['ND', 'WY', 'LA', 'TX', 'US', 'FL', 'NY', 'CA'].includes(s.code)).sort((a, b) => sum(b) - sum(a)).map((s) => ({ label: s.code === 'US' ? 'US average' : s.name, value: sum(s), text: sum(s).toLocaleString('en-US'), colour: { ND: ORANGE, US: '#8a9195' }[s.code] ?? BLUE, strong: s.code === 'ND' })),
+  });
+}
 const tank = load('full-tank-share-of-pay');
 if (tank) {
   // The US, the EU average, the lowest and highest EU countries and the four largest, in the page's order.

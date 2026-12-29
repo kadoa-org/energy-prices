@@ -141,6 +141,12 @@ function seo(page, path) {
     description = fit(155, `Natural gas is the largest source of electricity in ${now.gas} states and coal in ${now.coal}, down from ${then.coal} in ${p.first}. Map and full mix by state, from EIA data.`);
     crumbs.push({ name: 'Insights', url: `${SITE}/energy-prices/insights` }, { name: 'Largest electricity source by state', url: canonical });
     ld = [dataset(`Electricity generation by source and US state, yearly since ${p.first}`, description, { temporalCoverage: `${p.first}/${p.through}`, isBasedOn: [p.annual, p.monthly, p.seds], distribution: [{ '@type': 'DataDownload', encodingFormat: 'text/csv', contentUrl: `${absolute(dataPath)}/downloads/${page.slug}.csv` }] })];
+  } else if (page.kind === 'insight' && page.slug === 'electricity-use-per-person-by-state') {
+    const { study: p, states } = page.use, use = (code) => Math.round(states.find((s) => s.code === code).rows.at(-1).reduce((a, v) => a + v, 0) / 100) * 100, n = (v) => v.toLocaleString('en-US');
+    title = 'Electricity Use per Person by State Since 1960';
+    description = fit(155, `North Dakota used ${n(use('ND'))} kWh of electricity per person in ${p.last} and California ${n(use('CA'))}. Every state since ${p.first}, split into homes, businesses and industry.`);
+    crumbs.push({ name: 'Insights', url: `${SITE}/energy-prices/insights` }, { name: 'Electricity use per person', url: canonical });
+    ld = [dataset(`Electricity use per person by US state, yearly since ${p.first}`, description, { temporalCoverage: `${p.first}/${p.last}`, isBasedOn: [p.seds, p.eia861, p.census], distribution: [{ '@type': 'DataDownload', encodingFormat: 'text/csv', contentUrl: `${absolute(dataPath)}/downloads/${page.slug}.csv` }] })];
   } else if (page.kind === 'insight' && page.slug === 'full-tank-share-of-pay') {
     const t = page.tank, at = (code) => `${t.rows.find((r) => r.code === code).gas.share.toFixed(1)}%`;
     title = 'Cost of a Full Tank of Gas as a Share of Pay, by Country';

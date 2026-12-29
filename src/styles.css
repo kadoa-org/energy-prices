@@ -537,3 +537,10 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,su
 .worldtank__nodata{display:flex;align-items:center;gap:8px;margin:12px 0 0;font-size:16px}.worldtank__nodata i{width:14px;height:14px;box-shadow:inset 0 0 0 1px #6f777b}
 @media (max-width:960px){.worldtank__key{grid-template-columns:repeat(3,1fr);row-gap:20px}}
 @media (max-width:640px){.worldtank__key{grid-template-columns:1fr 1fr;column-gap:20px}.worldtank .explorer__map svg{width:100%;margin-left:0}}
+/* Electricity use per person (ElectricityUse.jsx): the causes in three columns, and home price against use. */
+.use-why{margin:50px 0 60px}.uselines .chart{--chart-height:460px}
+@media (max-width:640px){.uselines .chart{--chart-height:340px}}
+.use-why__grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:30px}.use-why h3{margin:0 0 5px;font-size:19px;line-height:1.3}.use-why p{margin:0;line-height:1.45}
+@media (max-width:760px){.use-why__grid{grid-template-columns:minmax(0,1fr);gap:20px}}
+.pricedots__plot{position:relative}.pricedots svg{display:block}.pricedots__name{font-size:14px;fill:#0b0c0c;paint-order:stroke;stroke:#fff;stroke-width:4px;stroke-linejoin:round;pointer-events:none}@media (max-width:640px){.pricedots__name{stroke:#f3f2f1}}
+.pricedots__card{bottom:auto;left:auto;white-space:nowrap}

@@ -18,6 +18,7 @@ import SplitBars from './SplitBars';
 import ValueBars from './ValueBars';
 import { TANK_GALLONS, TANK_LITERS } from './fullTank.mjs';
 import TankMap, { worldShare } from './TankMap';
+import { KINDS, PriceAgainstUse, PriceTable, UseBars, UseLines, UseTable, all as allUse, kwh } from './ElectricityUse';
 import FuelDots from './FuelDots';
 import CarRange from './CarRange';
 import { CARS, FAST_CHARGING, FUEL_ORDER, UNITS, carCosts, carFullRange, carRange } from './cars.mjs';
@@ -1750,7 +1751,79 @@ function FullTankInsight({ page }) {
   </>;
 }
 
-const INSIGHT_VIEWS = { 'full-tank-share-of-pay': FullTankInsight, 'largest-electricity-source-by-state': StateGenerationInsight, 'nuclear-power-by-country': NuclearInsight, 'energy-inflation-2026': EnergyInflationInsight, 'world-energy-by-source': WorldEnergyInsight, 'fossil-co2-2026': FossilCo2Insight, 'data-center-grid-costs': DataCenterGridInsight, 'car-fuel-costs': CarFuelInsight, 'pjm-power-prices': PjmPricesInsight, 'investor-owned-utilities': UtilityOwnershipInsight, 'gold-top-export': GoldExportsInsight, 'eu-oil-gas-imports': EuImportsInsight, 'fuel-minutes-of-work': FuelWorkInsight };
+// Electricity use per person in every state since 1960, who uses it, why North Dakota's rose and California's did not, and
+// home use against the price homes pay.
+function ElectricityUseInsight({ page }) {
+  const { states, study: p } = page.use, last = p.last;
+  const get = (code) => states.find((s) => s.code === code), at = (code, y) => get(code).rows[y - p.first];
+  const nd = at('ND', last), ca = at('CA', last), gap = allUse(nd) - allUse(ca), part = (k) => whole(((nd[k] - ca[k]) / gap) * 100);
+  const nd10 = at('ND', 2010), round100 = (v) => number(Math.round(v / 100) * 100);
+  const by = (value) => states.filter((s) => s.code !== 'US').sort((a, b) => value(b) - value(a));
+  const homes = by((s) => s.rows.at(-1)[0]), cheap = by((s) => -s.price).slice(0, 10), dear = by((s) => s.price).slice(0, 10);
+  const mean = (list) => list.reduce((t, s) => t + s.rows.at(-1)[0], 0) / list.length;
+  const link = (href, text) => <a href={href} target="_blank" rel="noreferrer">{text}</a>;
+  const years = [p.first, 1980, 2000, 2010, 2020, last];
+  return <>
+    <div className="title-block"><h1 className="dk-h1">{page.title}</h1><p className="lede">North Dakota used {round100(allUse(nd))} kWh of electricity per person in {last}, {spell(Math.round(allUse(nd) / allUse(ca)))} times as much as California. In {p.first} it used half as much. Most of the gap is oil fields, data centers and other business use, not homes.</p></div>
+    <ChartCard
+      id="use-states"
+      title="Electricity use per person in every state"
+      description="All electricity sold to homes, businesses and industry, divided by population. Each grey line is a state."
+      tabs={[
+        { label: 'Chart', content: <UseLines states={states} study={p} /> },
+        { label: 'Tabular data', short: 'Tabular', content: <UseTable states={states} study={p} /> },
+        { label: 'Download', content: <><p className="download-intro">Electricity use per person in homes, businesses and industry for every state, DC and the US, each year from {p.first} to {last}, as a CSV file.</p><Download file="electricity-use-per-person-by-state.csv" common={page.common} /></> },
+      ]}
+    />
+    <ChartCard
+      id="use-kinds"
+      title={`Who uses the electricity, ${last}`}
+      description={`kWh per person. Homes make up ${part(0)} of the gap between North Dakota and California, businesses ${part(1)} and industry about half. Counting homes alone, ${homes[0].name} uses the most and North Dakota is ${['first', 'second', 'third', 'fourth', 'fifth'][homes.findIndex((s) => s.code === 'ND')]}.`}
+      tabs={[
+        { label: 'Chart', content: <UseBars states={states} /> },
+        { label: 'Tabular data', short: 'Tabular', content: <UseTable states={states} study={p} /> },
+      ]}
+    />
+    <ChartCard
+      id="use-nd"
+      title="Electricity use per person in North Dakota"
+      description={`Homes use about as much per person as in 2010. Industry uses ${(nd[2] / nd10[2]).toFixed(1)} times as much and businesses ${(nd[1] / nd10[1]).toFixed(1)} times.`}
+      tabs={[
+        { label: 'Chart', content: <LineChart series={KINDS.map((k, i) => ({ label: k.label, colour: k.colour, ink: k.ink, points: get('ND').rows.map((r, n) => [`${p.first + n}-01-01`, r[i]]) }))} format={kwh} axis={number} yTitle="kWh a year per person" yearly zero gapDays={400} label={`North Dakota, electricity per person each year from ${p.first} to ${last}. In ${last}: ${KINDS.map((k, i) => `${k.label.toLowerCase()} ${kwh(nd[i])}`).join(', ')}.`} /> },
+        { label: 'Tabular data', short: 'Tabular', content: <DataTable rows={years} rowKey={(y) => y} columns={[{ key: 'year', header: 'Year', render: (y) => y }, ...KINDS.map((k, i) => ({ key: k.label, header: k.label, align: 'right', render: (y) => number(at('ND', y)[i]) }))]} /> },
+      ]}
+    />
+    <section className="use-why">
+      <SectionHeading>What is behind the gap</SectionHeading>
+      <div className="use-why__grid">
+        <div><h3>Oil and gas</h3><p>Drilling in the Bakken oil field {link('https://www.eia.gov/todayinenergy/detail.php?id=11171', 'drove industrial demand')} in North Dakota. {link('https://insideenergy.org/2015/08/14/in-the-bakken-oilfield-an-explosion-in-electricity-demand/', 'Pipelines, gas compressors and processing plants')} use the most power. {link(p.utilities, 'Two oil-country co-ops')} account for {whole(p.oil.share * 100)} of the growth in the state&apos;s industrial sales since {p.oil.base}.</p></div>
+        <div><h3>Data centers</h3><p>Large ones opened from 2022 near {link('https://www.newsdakota.com/?p=290164', 'Jamestown')}, {link('https://www.nodakelectric.com/nodak-brings-data-mining-prairie', 'Grand Forks')}, {link('https://finance.yahoo.com/news/mdu-resources-subsidiary-receives-regulatory-214000654.html', 'Ellendale')} and {link('https://www.governor.nd.gov/news/burgum-one-worlds-largest-data-centers-locate-williston-area-industry-targets-growth-nd', 'Williston')}, several of them built to mine cryptocurrency. The {link(p.utilities, 'four utilities')} that supply them account for {whole(p.dataCenters.share * 100)} of the growth in business sales since {p.dataCenters.base}.</p></div>
+        <div><h3>California</h3><p>Use per person is {whole((1 - allUse(ca) / allUse(at('CA', 1980))) * 100)} lower than in 1980, while the US average is {whole((allUse(at('US', last)) / allUse(at('US', 1980)) - 1) * 100)} higher. {link('https://www.energy.ca.gov/data-reports/energy-almanac/california-electricity-data/rosenfeld-curve', 'The state credits')} its efficiency rules. {link('https://www.nber.org/papers/w19123', 'One study')} puts about 90% of the apparent savings in homes down to the mild climate, household differences and Americans moving to warmer states. It also has little heavy industry.</p></div>
+      </div>
+    </section>
+    <ChartCard
+      id="use-price"
+      title={`Home electricity price and use by state, ${last}`}
+      description={`Homes use less where power costs more. The ten cheapest states average ${round100(mean(cheap))} kWh per person and the ten most expensive ${round100(mean(dear))}. Price is not the only reason: weather and heating differ too.`}
+      tabs={[
+        { label: 'Chart', content: <PriceAgainstUse states={states} /> },
+        { label: 'Tabular data', short: 'Tabular', content: <PriceTable states={states} /> },
+      ]}
+      footer={<p className="chart-note">Latest prices: <a href={`${BASE}/electricity`}>electricity prices by state</a>.</p>}
+    />
+    <section className="insight-notes">
+      <SectionHeading>About the data</SectionHeading>
+      <ul>
+        <li>These are sales from the grid. Power that homes make and use themselves, such as from rooftop solar, is not counted. Home panels in California made about {number(get('CA').solar)} kWh per person in {last}. Adding all of it to grid use would still leave California&apos;s homes among the five lowest.</li>
+        <li>A state with few people and large industry ranks high on use per person. That says little about how its residents live.</li>
+        <li>Most data centers count as businesses. Trains and transit are counted with businesses too. Utilities sometimes move customers between groups, which can cause jumps in a single year.</li>
+        <li>Figures to {p.sedsLast} come from EIA&apos;s {link(p.seds, 'State Energy Data System')}. {last} is {link(p.eia861, 'EIA sales by state')} divided by the {link(p.census, 'Census Bureau')} population estimate. Solar is an {link(p.solar, 'EIA estimate')}.</li>
+      </ul>
+    </section>
+  </>;
+}
+
+const INSIGHT_VIEWS = { 'electricity-use-per-person-by-state': ElectricityUseInsight, 'full-tank-share-of-pay': FullTankInsight, 'largest-electricity-source-by-state': StateGenerationInsight, 'nuclear-power-by-country': NuclearInsight, 'energy-inflation-2026': EnergyInflationInsight, 'world-energy-by-source': WorldEnergyInsight, 'fossil-co2-2026': FossilCo2Insight, 'data-center-grid-costs': DataCenterGridInsight, 'car-fuel-costs': CarFuelInsight, 'pjm-power-prices': PjmPricesInsight, 'investor-owned-utilities': UtilityOwnershipInsight, 'gold-top-export': GoldExportsInsight, 'eu-oil-gas-imports': EuImportsInsight, 'fuel-minutes-of-work': FuelWorkInsight };
 function Insight({ page }) {
   if (page.unavailable) return <><div className="title-block"><h1 className="dk-h1">{page.title}</h1><p className="lede">The data behind this chart is not available at the moment.</p></div><p><a href={`${BASE}/insights`}>All insights</a></p></>;
   const View = INSIGHT_VIEWS[page.slug];

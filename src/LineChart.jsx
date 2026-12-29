@@ -14,7 +14,7 @@ function scale(values, count) {
   const pad = (max - min || step) * 0.1;
   return { min: Math.max(0, min - pad), max: max + pad * 0.6, step };
 }
-const GREY = '#8a9195';
+const GREY = '#8a9195', CONTEXT = '#d3d6d8';
 // Kadoa sky-800 (10.2:1 on white), Kadoa orange (darkened to 4.7:1) and a turquoise (3.2:1). Blue and orange first because that pair stays apart for readers with red-green colour blindness. Used when
 // a chart shows a breakdown (gasoline grades, WTI and Brent) rather than a series and its comparison.
 export const SERIES_COLOURS = ['#154275', '#c84c04', '#28a197'];
@@ -33,6 +33,7 @@ const END_LABELS = {
     const { ctx, chartArea } = chart;
     const gap = 17;
     const labels = chart.data.datasets.map((d, i) => {
+      if (d.context) return null;
       const pts = chart.getDatasetMeta(i).data.filter((p) => Number.isFinite(p.y));
       const last = pts.at(-1);
       return last && { text: d.label, colour: d.labelColor ?? d.borderColor, y: last.y, x: last.x };
@@ -60,11 +61,13 @@ const END_LABELS = {
 const MONTH_ONLY = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const monthOf = (t) => { const d = new Date(t); return `${MONTH_ONLY[d.getUTCMonth()]} ${d.getUTCFullYear()}`; };
 
-// series: [{ label, points: [[iso, value]], compare?, colour?, ink? }]; ink is the end label's colour when the line's is too light for text. format(v) prints a value in its unit; axis(v) the
+// series: [{ label, points: [[iso, value]], compare?, colour?, ink? }]; ink is the end label's colour when the line's is too light for text. context: a thin light line behind the others,
+// with no name, legend entry or tooltip (the other states behind the ones a chart is about). format(v) prints a value in its unit; axis(v) the
 // ticks. `compact` is the card size used on index pages: shorter, no axis titles. `yearly` names a point by its year.
 export default function LineChart({ series, from, to, format, axis = format, yTitle, xTitle, monthly = false, yearly = false, gapDays = 21, label, compact = false, zero = false }) {
   const canvas = useRef(null);
   const shown = series.map((s) => ({ ...s, points: s.points.filter(([d]) => (!from || d >= from) && (!to || d <= to)) })).filter((s) => s.points.length);
+  const named = shown.filter((s) => !s.context);
   useEffect(() => {
     if (!shown.length || !canvas.current) return undefined;
     const all = shown.flatMap((s) => s.points);
@@ -75,25 +78,28 @@ export default function LineChart({ series, from, to, format, axis = format, yTi
     // Two or more lines are named at their ends on a wide chart, which reads faster than a legend; a phone keeps the
     // legend above the chart because the labels would squeeze the plot. Width is judged by the plugin on every
     // layout, because the chart often mounts before its card has its final width.
-    const endLabels = !compact && shown.length > 1;
+    const endLabels = !compact && named.length > 1;
     // zero starts the axis at 0, for a total whose dips would look larger on a cropped axis.
     const y = scale(zero ? [0, ...all.map((p) => p[1])] : all.map((p) => p[1]), compact ? 3 : narrow ? 5 : 6);
     const chart = new Chart(canvas.current, {
       type: 'line',
       data: {
         // The comparison is drawn first so the series of the page sits on top of it.
-        datasets: [...shown].sort((a, b) => Number(!!b.compare) - Number(!!a.compare)).map((s) => ({
+        datasets: [...shown].sort((a, b) => Number(!!b.context) - Number(!!a.context) || Number(!!b.compare) - Number(!!a.compare)).map((s) => ({
           label: s.label,
           // A light line (amber) names itself in a darker shade of its colour, so the text keeps its contrast.
           labelColor: s.ink,
           data: withGaps(s.points.map(([d, v]) => ({ x: Date.parse(d), y: v })), gapDays),
           parsing: false,
-          borderColor: s.compare ? GREY : (s.colour ?? INK),
-          borderWidth: s.compare ? 1.5 : 2,
+          context: s.context,
+          // Chart.js draws the first dataset last, on top; a higher order keeps the context lines underneath.
+          order: s.context ? 1 : 0,
+          borderColor: s.context ? CONTEXT : s.compare ? GREY : (s.colour ?? INK),
+          borderWidth: s.context ? 1 : s.compare ? 1.5 : 2,
           borderDash: s.compare ? [5, 3] : undefined,
-          pointRadius: (c) => (!s.compare && c.raw?.x === Date.parse(s.points.at(-1)[0]) ? 3.5 : 0),
+          pointRadius: (c) => (!s.compare && !s.context && c.raw?.x === Date.parse(s.points.at(-1)[0]) ? 3.5 : 0),
           pointBackgroundColor: s.colour ?? INK, pointBorderColor: PAPER, pointBorderWidth: 1.5,
-          pointHoverRadius: 4, pointHitRadius: 24, clip: false,
+          pointHoverRadius: s.context ? 0 : 4, pointHitRadius: 24, clip: false,
         })),
       },
       options: {
@@ -122,10 +128,11 @@ export default function LineChart({ series, from, to, format, axis = format, yTi
           legend: { display: false },
           tooltip: {
             backgroundColor: PAPER, titleColor: LABEL_INK, bodyColor: LABEL_INK, borderColor: RULE, borderWidth: 1, cornerRadius: 0,
+            filter: (item) => !item.dataset.context,
             displayColors: false, padding: 10, titleFont: { size: 13, weight: '600' }, bodyFont: { size: 12 },
             callbacks: {
               title: (items) => (yearly ? String(new Date(items[0].parsed.x).getUTCFullYear()) : monthly ? monthOf(items[0].parsed.x) : `Week of ${dayLabel(items[0].parsed.x)}`),
-              label: (item) => `${shown.length > 1 ? `${item.dataset.label}: ` : ''}${format(item.parsed.y)}`,
+              label: (item) => `${named.length > 1 ? `${item.dataset.label}: ` : ''}${format(item.parsed.y)}`,
             },
           },
         },
@@ -136,7 +143,7 @@ export default function LineChart({ series, from, to, format, axis = format, yTi
   });
   if (!shown.length) return <div className="chart chart--empty">No figures in this period. Choose a longer period.</div>;
   return <div className="chart" style={compact ? { '--chart-height': '150px' } : undefined}>
-    {shown.length > 1 && <div className="chart-legend chart-legend--narrow" aria-hidden="true">{shown.map((s) => <span className="chart-legend__item" key={s.label}><span className={`chart-legend__swatch${s.compare ? ' chart-legend__swatch--compare' : ''}`} style={!s.compare && s.colour ? { background: s.colour } : undefined} />{s.label}</span>)}</div>}
+    {named.length > 1 && <div className="chart-legend chart-legend--narrow" aria-hidden="true">{named.map((s) => <span className="chart-legend__item" key={s.label}><span className={`chart-legend__swatch${s.compare ? ' chart-legend__swatch--compare' : ''}`} style={!s.compare && s.colour ? { background: s.colour } : undefined} />{s.label}</span>)}</div>}
     <div className="chart__canvas"><canvas ref={canvas} role="img" aria-label={label} /></div>
   </div>;
 }
