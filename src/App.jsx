@@ -18,7 +18,7 @@ import SplitBars from './SplitBars';
 import ValueBars from './ValueBars';
 import { TANK_GALLONS, TANK_LITERS } from './fullTank.mjs';
 import TankMap, { worldShare } from './TankMap';
-import { KINDS, PriceAgainstUse, PriceTable, UseBars, UseLines, UseTable, all as allUse, kwh } from './ElectricityUse';
+import { KINDS, PriceAgainstUse, PriceTable, UseBars, UseLines, UseTable, all as allUse, kwh } from './ElectricityUse.jsx';
 import FuelDots from './FuelDots';
 import PowerMap, { BelowZero, HourLines, euros, hourLabel, meanOf } from './PowerMap';
 import CarRange from './CarRange';
