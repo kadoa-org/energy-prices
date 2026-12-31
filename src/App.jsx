@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { AboutPage, Button, DataTable, GitHubButton, LiveBadge, NavBar, PhaseBanner, Section, SiteFooter, SiteHeader } from './kit';
+import { AboutData, AboutPage, Button, DataTable, GitHubButton, LiveBadge, NavBar, PhaseBanner, Section, SiteFooter, SiteHeader } from './kit';
 import { METHODS } from './methodology';
 import { ChangeTag, ChartCard, FilterSelect, KeyFigures, SectionHeading, ShowMore } from './Figures';
 import LineChart, { SERIES_COLOURS } from './LineChart';
@@ -10,7 +10,7 @@ import Co2Changes, { Co2Ranges } from './Co2Changes';
 import EnergyStream, { FOSSIL, ScenarioExplorer, SOURCES, pct, spell, toRecords, total as sumOf } from './WorldEnergy';
 import { LeaderCounts, LeaderTable, SOURCE, SourceMap, StateMix, countLeads, mixOf, spanLabel, terawatt, whole } from './GenerationMap';
 import FuelWork from './FuelWork';
-import EnergyCpi, { ALL as CPI_ALL, signed } from './EnergyCpi';
+import EnergyCpi, { signed } from './EnergyCpi';
 import PriceSpread from './PriceSpread';
 import GapDots from './GapDots';
 import PriceGaps from './PriceGaps';
@@ -25,7 +25,7 @@ import { CountryMix, EuropeMap, EuropeRanking, MEASURES, MIX_SOURCES, MeasureSel
 import CarRange from './CarRange';
 import { CARS, FAST_CHARGING, FUEL_ORDER, UNITS, carCosts, carFullRange, carRange } from './cars.mjs';
 import { StapleChart, StapleRanking, ValueRanking, monthTime, stapleScales } from './StaplesChart';
-import { BASE, HOME, addDays, addMonths, cents, dataPath, dateLabel, eur, halfLabel, money, monthLabel, number, pctLabel, slugify } from './model.mjs';
+import { BASE, HOME, addDays, addMonths, cents, dataPath, dateLabel, eur, halfLabel, longDate, money, monthLabel, number, pctLabel, slugify } from './model.mjs';
 import { priceText } from './format.mjs';
 import { countrySentence, electricitySentence, europeSentence, fuelSentence, missingNote, theCountry, utilitySentence, weekText } from './headline.mjs';
 
@@ -198,7 +198,7 @@ function Overview({ page }) {
       </ul>
     </TopicSection>}
     <TopicSection title="Latest insights" href={`${BASE}/insights`}>
-      <ul className="fuel-cards topic-cards topic-cards--three">{page.insights.map((i) => <li className="fuel-card topic-card" key={i.slug}><h3 className="fuel-card__title"><a href={i.href ?? `${BASE}/insights/${i.slug}`}>{i.title}</a></h3><p className="fuel-card__desc">{i.summary}</p></li>)}</ul>
+      <ul className="insight-list">{page.insights.map((i) => <li key={i.slug}><h3 className="insight-list__title"><a href={i.href ?? `${BASE}/insights/${i.slug}`}>{i.title}</a></h3><p className="insight-list__summary">{i.summary}</p><p className="insight-list__date">{longDate(i.published)}</p></li>)}</ul>
     </TopicSection>
   </>;
 }
@@ -711,11 +711,11 @@ function ElectricityMap({ page }) {
   </>;
 }
 
-// ── Insights: an index of cards (the Congress Trading Monitor's layout), and one page per analysis.
+// ── Insights: a news list, and one page per analysis.
 function InsightsIndex({ page }) {
   return <>
-    <div className="title-block"><h1 className="dk-h1">Insights</h1><p className="lede">Analysis built on the monitor's EIA, BLS and Census data.</p></div>
-    <ul className="insight-cards">{page.insights.map((i) => <li className="insight-card" key={i.slug}><h2 className="insight-card__title"><a href={i.href ?? `${BASE}/insights/${i.slug}`}>{i.title}</a></h2><p className="insight-card__desc">{i.summary}</p></li>)}</ul>
+    <div className="title-block"><h1 className="dk-h1">Insights</h1><p className="lede">How energy is produced, priced and used, in the US and worldwide.</p></div>
+    <ul className="insight-list">{page.insights.map((i) => <li key={i.slug}><h2 className="insight-list__title"><a href={i.href ?? `${BASE}/insights/${i.slug}`}>{i.title}</a></h2><p className="insight-list__summary">{i.summary}</p><p className="insight-list__date">{longDate(i.published)}</p></li>)}</ul>
   </>;
 }
 // Gold against the biggest US exports since 2020. Values are Census millions of dollars.
@@ -772,16 +772,13 @@ function GoldExportsInsight({ page }) {
       footer={<p className="chart-note">Source: <a href="https://www.census.gov/foreign-trade/Press-Release/current_press_release/index.html" target="_blank" rel="noreferrer">US Census Bureau</a> exports by end-use category, seasonally adjusted.</p>}
     />
     {/* Background for readers who ask what is being counted. The figures here are fixed to the years they name. */}
-    <section className="insight-notes">
-      <SectionHeading>About the data</SectionHeading>
-      <ul>
-        <li>These are dollars, not tonnes. The gold price roughly doubled from early 2024 to late 2025, so part of the rise is price.</li>
-        <li>Census counts gold traded as a commodity: bars, doré and scrap. Central bank reserves are left out, so countries moving their reserves out of the US don&apos;t show up here.</li>
-        <li>Most of it goes to Switzerland, home of the biggest refineries: $47.9B of the $86.9B exported in 2025. The UK, home of the London bullion market, took $19.6B.</li>
-        <li>Some of it is gold going back out. Traders rushed about $78B of gold into the US in early 2025, ahead of possible tariffs. From April 2025 to June 2026, exports beat imports by about $115B (<a href="https://www.bea.gov/data/intl-trade-investment/international-transactions" target="_blank" rel="noreferrer">BEA</a>).</li>
-        <li>Central bank demand may play a part. Foreign central banks now hold more gold than US Treasuries. Trade data doesn&apos;t show who ends up with it.</li>
-      </ul>
-    </section>
+    <AboutData>
+      <li>These are dollars, not tonnes. The gold price roughly doubled from early 2024 to late 2025, so part of the rise is price.</li>
+      <li>Census counts gold traded as a commodity: bars, doré and scrap. Central bank reserves are left out, so countries moving their reserves out of the US don&apos;t show up here.</li>
+      <li>Most of it goes to Switzerland, home of the biggest refineries: $47.9B of the $86.9B exported in 2025. The UK, home of the London bullion market, took $19.6B.</li>
+      <li>Some of it is gold going back out. Traders rushed about $78B of gold into the US in early 2025, ahead of possible tariffs. From April 2025 to June 2026, exports beat imports by about $115B (<a href="https://www.bea.gov/data/intl-trade-investment/international-transactions" target="_blank" rel="noreferrer">BEA</a>).</li>
+      <li>Central bank demand may play a part. Foreign central banks now hold more gold than US Treasuries. Trade data doesn&apos;t show who ends up with it.</li>
+    </AboutData>
   </>;
 }
 // Where the EU's crude oil and gas come from: each supplier's share of imports from outside the EU over 12 months,
@@ -883,22 +880,19 @@ function EuImportsInsight({ page }) {
       tabs={[{ label: 'Share of imports', short: 'Share', content: <SupplierBars product={gas} codes={['NO', 'RU', 'US', 'DZ']} names={{ RU: 'Russia*', DZ: 'Algeria*' }} notes={GAS_TRANSIT} /> }]}
       footer={source('nrg_ti_gasm')}
     />
-    <section className="insight-notes">
-      <SectionHeading>About the data</SectionHeading>
-      <ul>
-        <li>Shares are of imports from outside the EU. Eurostat&apos;s EU total also counts gas passing between members, about a third of it, which is left out here.</li>
-        <li>*Gas from Ukraine and Belarus is counted as Russian and gas from Tunisia as Algerian: Eurostat names the country a pipeline enters the EU from, and those three pass gas through. Turkey, at {share(gas.suppliers.find((t) => t.code === 'TR')?.share)}, passes both Russian and Azerbaijani gas and is left as reported.</li>
-        <li>Crude is counted by weight, gas by volume, pipeline and LNG together. Russia&apos;s gas share went from {share(g21.RU)} in 2021 to {share(gNow.RU)} in the 12 months to {month(gas.latest)}; the US&apos;s, all of it LNG, from {share(g21.US)} to {share(gNow.US)}.</li>
-        <li>The Russian crude still arriving goes by pipeline to Hungary and Slovakia, which the EU&apos;s 2022 embargo on Russian oil by sea left out.</li>
-        <li>Most of Kazakhstan&apos;s crude reaches Europe through a Russian pipeline to the Black Sea. Eurostat counts it as Kazakh.</li>
-        <li>Members don&apos;t name the origin of all their gas: {share(gNow.NSP)} in the latest 12 months. Eurostat has no EU figures by country for gas in 2019 and 2020, so the gas line breaks there. Crude starts in December 2013, after a gap in Eurostat&apos;s figures.</li>
-      </ul>
-    </section>
+    <AboutData>
+      <li>Shares are of imports from outside the EU. Eurostat&apos;s EU total also counts gas passing between members, about a third of it, which is left out here.</li>
+      <li>*Gas from Ukraine and Belarus is counted as Russian and gas from Tunisia as Algerian: Eurostat names the country a pipeline enters the EU from, and those three pass gas through. Turkey, at {share(gas.suppliers.find((t) => t.code === 'TR')?.share)}, passes both Russian and Azerbaijani gas and is left as reported.</li>
+      <li>Crude is counted by weight, gas by volume, pipeline and LNG together. Russia&apos;s gas share went from {share(g21.RU)} in 2021 to {share(gNow.RU)} in the 12 months to {month(gas.latest)}; the US&apos;s, all of it LNG, from {share(g21.US)} to {share(gNow.US)}.</li>
+      <li>The Russian crude still arriving goes by pipeline to Hungary and Slovakia, which the EU&apos;s 2022 embargo on Russian oil by sea left out.</li>
+      <li>Most of Kazakhstan&apos;s crude reaches Europe through a Russian pipeline to the Black Sea. Eurostat counts it as Kazakh.</li>
+      <li>Members don&apos;t name the origin of all their gas: {share(gNow.NSP)} in the latest 12 months. Eurostat has no EU figures by country for gas in 2019 and 2020, so the gas line breaks there. Crude starts in December 2013, after a gap in Eurostat&apos;s figures.</li>
+    </AboutData>
   </>;
 }
 // The November 2026 CPI, written up when it came out: what energy did to inflation in the month, and since the war.
 function EnergyInflationInsight({ page }) {
-  const c = page.cpi, rows = c.rows, by = Object.fromEntries(rows.map((r) => [r.month, r])), nov = by['2026-11'], mar = by['2026-03'];
+  const c = page.cpi, rows = c.rows, by = Object.fromEntries(rows.map((r) => [r.month, r])), nov = by['2026-11'];
   const pc = (v) => `${Math.abs(v).toFixed(1)}%`;
   const table = [...rows].reverse();
   const columns = [
@@ -911,7 +905,6 @@ function EnergyInflationInsight({ page }) {
   return <>
     <div className="title-block"><h1 className="dk-h1">{page.title}</h1>
       <p className="lede">Consumer prices fell {pc(nov.all)} in November, the first fall since June. Gasoline did most of it, dropping {pc(nov.gasoline)} in a month. Without energy, prices rose {pc(nov.less)}, much as they have all year.</p>
-      <p className="lede">Energy has set the direction since the US and Israel went to war with Iran on 28 February. In March, gasoline jumped {Math.round(mar.gasoline)}%, and <strong style={{ color: CPI_ALL }}>all prices</strong> rose {pc(mar.all)} against {pc(mar.less)} <strong style={{ color: '#505a5f' }}>without energy</strong>.</p>
     </div>
     <ChartCard
       id="energy-cpi-title"
@@ -925,14 +918,11 @@ function EnergyInflationInsight({ page }) {
       footer={<p className="chart-note">Source: <a href="https://www.bls.gov/cpi/" target="_blank" rel="noreferrer">BLS consumer price index</a>.</p>}
     />
     <p className="insight-after">Over the year to November, prices rose {c.year.all.toFixed(1)}%, or {c.year.less.toFixed(1)}% without energy. Pump prices kept falling into December: regular gas averaged {perGallon(c.pump.to[1])} a gallon in the week of {Number(c.pump.to[0].slice(8, 10))} December, down from {perGallon(c.pump.from[1])} in the first week of November.</p>
-    <section className="insight-notes">
-      <SectionHeading>About the data</SectionHeading>
-      <ul>
-        <li>Prices are the BLS consumer price index for all urban consumers (CPI-U). Monthly changes are seasonally adjusted; the yearly ones are not.</li>
-        <li>&quot;Without energy&quot; is the BLS index of all items less energy. Energy covers gasoline and other motor fuel, fuel oil, electricity and piped gas.</li>
-        <li>Pump prices are EIA&apos;s weekly US averages for regular gas, including taxes. The full weekly history is on the <a href={`${BASE}/fuel/gasoline`}>gas prices</a> page.</li>
-      </ul>
-    </section>
+    <AboutData>
+      <li>Prices are the BLS consumer price index for all urban consumers (CPI-U). Monthly changes are seasonally adjusted; the yearly ones are not.</li>
+      <li>&quot;Without energy&quot; is the BLS index of all items less energy. Energy covers gasoline and other motor fuel, fuel oil, electricity and piped gas.</li>
+      <li>Pump prices are EIA&apos;s weekly US averages for regular gas, including taxes. The full weekly history is on the <a href={`${BASE}/fuel/gasoline`}>gas prices</a> page.</li>
+    </AboutData>
   </>;
 }
 function FuelWorkInsight({ page }) {
@@ -958,14 +948,11 @@ function FuelWorkInsight({ page }) {
       ]}
       footer={<p className="chart-note">Source: <a href="https://www.eia.gov/petroleum/gasdiesel/" target="_blank" rel="noreferrer">EIA</a> retail fuel prices, <a href="https://www.bls.gov/ces/" target="_blank" rel="noreferrer">BLS</a> hourly pay.</p>}
     />
-    <section className="insight-notes">
-      <SectionHeading>About the data</SectionHeading>
-      <ul>
-        <li>We divide the month&apos;s average price of a gallon by average hourly pay, then turn that into minutes.</li>
-        <li>Pay is BLS average hourly earnings for production and nonsupervisory workers, before tax.</li>
-        <li>EIA&apos;s diesel prices start in 1994.</li>
-      </ul>
-    </section>
+    <AboutData>
+      <li>We divide the month&apos;s average price of a gallon by average hourly pay, then turn that into minutes.</li>
+      <li>Pay is BLS average hourly earnings for production and nonsupervisory workers, before tax.</li>
+      <li>EIA&apos;s diesel prices start in 1994.</li>
+    </AboutData>
   </>;
 }
 
@@ -1095,18 +1082,15 @@ function UtilityOwnershipInsight({ page }) {
       ]}
       footer={<p className="chart-note">Source: <a href="https://www.eia.gov/electricity/data/eia861/" target="_blank" rel="noreferrer">EIA</a> annual survey of utilities (Form 861), reliability.</p>}
     />}
-    <section className="insight-notes">
-      <SectionHeading>About the data</SectionHeading>
-      <ul>
-        <li>Public power is common in cities and near federal dams, where power is cheap, and public utilities pay no income tax and borrow tax-free. That explains some of the gap, not why it grew.</li>
-        <li>Most of the gap opened from {o.surge.from} to {o.surge.to}, during the energy price spike: {pc(o.surge.iou)} at investor-owned utilities, {pc(o.surge.nfp)} at public utilities and co-ops.{Math.abs(o.before.iou - o.before.nfp) < 1.5 && Math.abs(o.after.iou - o.after.nfp) < 1.5 ? ' Before and since, both rose at about the same pace.' : ''}</li>
-        <li>After inflation, investor-owned prices {o.real.iou < 0 ? 'fell' : 'rose'} {pc(o.real.iou)}. Public and co-op prices {o.real.nfp < 0 ? 'fell' : 'rose'} {pc(o.real.nfp)}.</li>
-        <li>Co-op homes have the highest bills, {money(b1.coop, 0)} a month in {latest}, because they use the most power.</li>
-        <li>Homes that buy power from a retail supplier aren&apos;t in the investor-owned figures. Counting them, prices on investor-owned lines rose {pc(o.change.wires)}.</li>
-        <li>Price is what homes paid divided by the kilowatt-hours they used, from EIA&apos;s yearly survey of utilities. Federal utilities and the smallest ones are left out.</li>
-        <li>The data shows what homes paid, not why. Investor-owned utilities earn a return for shareholders on what they build. Public utilities and co-ops have no shareholders. See the <a href={`${BASE}/rate-cases`}>rate cases</a> for increases utilities are asking for now.</li>
-      </ul>
-    </section>
+    <AboutData>
+      <li>Public power is common in cities and near federal dams, where power is cheap, and public utilities pay no income tax and borrow tax-free. That explains some of the gap, not why it grew.</li>
+      <li>Most of the gap opened from {o.surge.from} to {o.surge.to}, during the energy price spike: {pc(o.surge.iou)} at investor-owned utilities, {pc(o.surge.nfp)} at public utilities and co-ops.{Math.abs(o.before.iou - o.before.nfp) < 1.5 && Math.abs(o.after.iou - o.after.nfp) < 1.5 ? ' Before and since, both rose at about the same pace.' : ''}</li>
+      <li>After inflation, investor-owned prices {o.real.iou < 0 ? 'fell' : 'rose'} {pc(o.real.iou)}. Public and co-op prices {o.real.nfp < 0 ? 'fell' : 'rose'} {pc(o.real.nfp)}.</li>
+      <li>Co-op homes have the highest bills, {money(b1.coop, 0)} a month in {latest}, because they use the most power.</li>
+      <li>Homes that buy power from a retail supplier aren&apos;t in the investor-owned figures. Counting them, prices on investor-owned lines rose {pc(o.change.wires)}.</li>
+      <li>Price is what homes paid divided by the kilowatt-hours they used, from EIA&apos;s yearly survey of utilities. Federal utilities and the smallest ones are left out.</li>
+      <li>The data shows what homes paid, not why. Investor-owned utilities earn a return for shareholders on what they build. Public utilities and co-ops have no shareholders. See the <a href={`${BASE}/rate-cases`}>rate cases</a> for increases utilities are asking for now.</li>
+    </AboutData>
   </>;
 }
 
@@ -1164,18 +1148,15 @@ function PjmPricesInsight({ page }) {
       ]}
       footer={source}
     />
-    <section className="insight-notes">
-      <SectionHeading>About the data</SectionHeading>
-      <ul>
-        <li>Price is what homes paid divided by the kilowatt-hours they used, over twelve months.</li>
-        <li>The six PJM states with retail choice are {listOf(p.states.choice)}. Most homes there get default supply bought at auction, so the capacity price feeds straight into bills.</li>
-        <li>In the year before, both groups rose about the same: {pc(g.choice.before)} and {pc(g.others.before)}. PJM states also rose faster in 2023 and 2024, after the 2022 gas spike, but by {p.priorGap} points at most. This year the gap was {p.gap} points.</li>
-        <li>Gas rose too, {p.henryHub}% at Henry Hub, but that hit every state.</li>
-        <li>{listOf(p.states.integrated)} are on PJM&apos;s grid too, but their utilities own most of their plants and pay less of the capacity price. Prices there rose {pc(g.integrated.change)}. States only partly on the grid ({listOf(p.states.partial)}) are in neither group.</li>
-        <li>PJM&apos;s market monitor says data centers added ${(p.dataCenters / 1e9).toFixed(1)} billion to the {during.year} capacity bill. The price has stayed near the auction&apos;s cap since.</li>
-        <li>EIA&apos;s 2025 and 2026 figures are preliminary and don&apos;t net out New Jersey&apos;s $100 bill credit.</li>
-      </ul>
-    </section>
+    <AboutData>
+      <li>Price is what homes paid divided by the kilowatt-hours they used, over twelve months.</li>
+      <li>The six PJM states with retail choice are {listOf(p.states.choice)}. Most homes there get default supply bought at auction, so the capacity price feeds straight into bills.</li>
+      <li>In the year before, both groups rose about the same: {pc(g.choice.before)} and {pc(g.others.before)}. PJM states also rose faster in 2023 and 2024, after the 2022 gas spike, but by {p.priorGap} points at most. This year the gap was {p.gap} points.</li>
+      <li>Gas rose too, {p.henryHub}% at Henry Hub, but that hit every state.</li>
+      <li>{listOf(p.states.integrated)} are on PJM&apos;s grid too, but their utilities own most of their plants and pay less of the capacity price. Prices there rose {pc(g.integrated.change)}. States only partly on the grid ({listOf(p.states.partial)}) are in neither group.</li>
+      <li>PJM&apos;s market monitor says data centers added ${(p.dataCenters / 1e9).toFixed(1)} billion to the {during.year} capacity bill. The price has stayed near the auction&apos;s cap since.</li>
+      <li>EIA&apos;s 2025 and 2026 figures are preliminary and don&apos;t net out New Jersey&apos;s $100 bill credit.</li>
+    </AboutData>
   </>;
 }
 
@@ -1301,17 +1282,14 @@ function CarFuelInsight({ page }) {
       ]}
       footer={source}
     />
-    <section className="insight-notes">
-      <SectionHeading>About the data</SectionHeading>
-      <ul>
-        <li>Prices are US averages unless you pick a state: gas and diesel for the week of {dateLabel(c.week)}, home electricity for {monthLabel(c.powerMonth)}. EIA surveys pump prices in only {c.places.filter((s) => !s.gasArea).length} states, so the others use their region&apos;s average. Fast charging is <a href={FAST_CHARGING.url} target="_blank" rel="noreferrer">Paren</a>&apos;s US average for {FAST_CHARGING.quarter}, {cents(FAST_CHARGING.cents)} a kWh, about {Math.round(FAST_CHARGING.cents / c.prices.electricity)} times the home price. You can also type in your own prices above the chart.</li>
-        <li>Mileage is EPA&apos;s combined rating for {c.rows[0].epaYear} models, taking the middle configuration of each version. Real-world mileage is usually a little worse.</li>
-        <li>Hybrids are the regular kind you can&apos;t plug in, so they run on gas alone. Plug-in hybrids drive {pct(Math.min(...ufs))} to {pct(Math.max(...ufs))} of their miles on the battery, EPA&apos;s estimate for an owner who charges every night. Plug-in versions without a {c.rows[0].epaYear} EPA rating, like the RAV4&apos;s, are left out.</li>
-        <li>Cars are the {c.lists.top} best sellers from January to September 2026, plus the next {c.lists.electric} best-selling electric models (Cox Automotive estimates), since the Model Y is the only EV in the top {c.lists.top}.{c.rows.filter((r) => r.list === 'comparison').map((r) => ` The ${r.model} is added for comparison, with ${number(r.sold)} sold.`).join('')}</li>
-        <li>A full tank is the version&apos;s standard tank times its EPA combined mpg. Some pickups come with other tank sizes. Electric cars and plug-in hybrids use EPA&apos;s range on a full charge and tank.</li>
-        <li>A month is {number(c.miles)} miles, the US average.</li>
-      </ul>
-    </section>
+    <AboutData>
+      <li>Prices are US averages unless you pick a state: gas and diesel for the week of {dateLabel(c.week)}, home electricity for {monthLabel(c.powerMonth)}. EIA surveys pump prices in only {c.places.filter((s) => !s.gasArea).length} states, so the others use their region&apos;s average. Fast charging is <a href={FAST_CHARGING.url} target="_blank" rel="noreferrer">Paren</a>&apos;s US average for {FAST_CHARGING.quarter}, {cents(FAST_CHARGING.cents)} a kWh, about {Math.round(FAST_CHARGING.cents / c.prices.electricity)} times the home price. You can also type in your own prices above the chart.</li>
+      <li>Mileage is EPA&apos;s combined rating for {c.rows[0].epaYear} models, taking the middle configuration of each version. Real-world mileage is usually a little worse.</li>
+      <li>Hybrids are the regular kind you can&apos;t plug in, so they run on gas alone. Plug-in hybrids drive {pct(Math.min(...ufs))} to {pct(Math.max(...ufs))} of their miles on the battery, EPA&apos;s estimate for an owner who charges every night. Plug-in versions without a {c.rows[0].epaYear} EPA rating, like the RAV4&apos;s, are left out.</li>
+      <li>Cars are the {c.lists.top} best sellers from January to September 2026, plus the next {c.lists.electric} best-selling electric models (Cox Automotive estimates), since the Model Y is the only EV in the top {c.lists.top}.{c.rows.filter((r) => r.list === 'comparison').map((r) => ` The ${r.model} is added for comparison, with ${number(r.sold)} sold.`).join('')}</li>
+      <li>A full tank is the version&apos;s standard tank times its EPA combined mpg. Some pickups come with other tank sizes. Electric cars and plug-in hybrids use EPA&apos;s range on a full charge and tank.</li>
+      <li>A month is {number(c.miles)} miles, the US average.</li>
+    </AboutData>
   </>;
 }
 
@@ -1396,20 +1374,17 @@ function DataCenterGridInsight({ page }) {
         { label: 'Tabular data', short: 'Tabular', content: <DataTable rows={g.zones} columns={zoneColumns} rowKey={(r) => r.zone} /> },
       ]}
     />
-    <section className="insight-notes">
-      <SectionHeading>About the data</SectionHeading>
-      <ul>
-        <li>Source: Feng and You (Cornell University), &quot;Data centres asymmetrically exacerbate energy burdens through wholesale price increases and regressive grid cost shifting&quot;, <a href={g.study.url} target="_blank" rel="noreferrer">Nature Energy</a>, November {g.year + 1}. The charts use the study&apos;s published <a href={g.study.data} target="_blank" rel="noreferrer">source data</a>. All figures are study estimates, not billed amounts.</li>
-        <li>Costs are estimated capital costs of transmission lines and substations that PJM, ERCOT, MISO and CAISO approved in {g.year} for new demand. Customers pay them through power bills over decades. Texas makes up {bn(texas.total)}.</li>
-        <li>Cost from their demand is the study&apos;s estimate of each group&apos;s share of the new demand behind the projects. Cost on their bills is its estimate of who is charged under each grid&apos;s cost-sharing rules. For data centers, it assumes they use 80% of their capacity.</li>
-        <li>Data centers are charged {share(ratio('dataCenters') * 100)} of the cost they drove, other new demand {share(ratio('other') * 100)}, and homes {ratio('homes').toFixed(1)} times theirs. Cornell&apos;s summary gives the same 38% as data centers paying {bn(a.dataCenters.billed)} of {bn(a.dataCenters.caused)}.</li>
-        <li>Homes&apos; {share(a.homes.billedShare)} is a total across the four grids. The paper&apos;s abstract cites a median of 47% across utility tariffs, a different measure.</li>
-        <li>PJM customers are charged {bn(away)} of {bn(pjmTotal)} for projects outside their utility&apos;s area. Costs a data center pays directly to connect to the grid aren&apos;t included.</li>
-        <li>The study also finds data centers raised wholesale power prices about 15% in Dominion&apos;s area and 20% in the southern Bay Area by {g.year}.</li>
-        <li>The household charts carry the price and cost-sharing estimates through to household energy spending, so they rest on more assumptions than the cost charts. The county figures are the study&apos;s typical (geometric mean) county in each group, leaving out the 91 of 1,556 counties with no rise. The income figures are medians across the study&apos;s county income records. A same-sized bill rise is a bigger share of a smaller income, which is part of why the poorest households see the biggest rise.</li>
-        {g.pjmPage && <li>How home prices moved on PJM&apos;s grid: <a href={`${BASE}/insights/pjm-power-prices`}>home power prices by state</a>.</li>}
-      </ul>
-    </section>
+    <AboutData>
+      <li>Source: Feng and You (Cornell University), &quot;Data centres asymmetrically exacerbate energy burdens through wholesale price increases and regressive grid cost shifting&quot;, <a href={g.study.url} target="_blank" rel="noreferrer">Nature Energy</a>, November {g.year + 1}. The charts use the study&apos;s published <a href={g.study.data} target="_blank" rel="noreferrer">source data</a>. All figures are study estimates, not billed amounts.</li>
+      <li>Costs are estimated capital costs of transmission lines and substations that PJM, ERCOT, MISO and CAISO approved in {g.year} for new demand. Customers pay them through power bills over decades. Texas makes up {bn(texas.total)}.</li>
+      <li>Cost from their demand is the study&apos;s estimate of each group&apos;s share of the new demand behind the projects. Cost on their bills is its estimate of who is charged under each grid&apos;s cost-sharing rules. For data centers, it assumes they use 80% of their capacity.</li>
+      <li>Data centers are charged {share(ratio('dataCenters') * 100)} of the cost they drove, other new demand {share(ratio('other') * 100)}, and homes {ratio('homes').toFixed(1)} times theirs. Cornell&apos;s summary gives the same 38% as data centers paying {bn(a.dataCenters.billed)} of {bn(a.dataCenters.caused)}.</li>
+      <li>Homes&apos; {share(a.homes.billedShare)} is a total across the four grids. The paper&apos;s abstract cites a median of 47% across utility tariffs, a different measure.</li>
+      <li>PJM customers are charged {bn(away)} of {bn(pjmTotal)} for projects outside their utility&apos;s area. Costs a data center pays directly to connect to the grid aren&apos;t included.</li>
+      <li>The study also finds data centers raised wholesale power prices about 15% in Dominion&apos;s area and 20% in the southern Bay Area by {g.year}.</li>
+      <li>The household charts carry the price and cost-sharing estimates through to household energy spending, so they rest on more assumptions than the cost charts. The county figures are the study&apos;s typical (geometric mean) county in each group, leaving out the 91 of 1,556 counties with no rise. The income figures are medians across the study&apos;s county income records. A same-sized bill rise is a bigger share of a smaller income, which is part of why the poorest households see the biggest rise.</li>
+      {g.pjmPage && <li>How home prices moved on PJM&apos;s grid: <a href={`${BASE}/insights/pjm-power-prices`}>home power prices by state</a>.</li>}
+    </AboutData>
   </>;
 }
 
@@ -1455,18 +1430,15 @@ function FossilCo2Insight({ page }) {
         { label: 'Tabular data', short: 'Tabular', content: <DataTable rows={c.regions} columns={rangeColumns('Region')} rowKey={(r) => r.name} /> },
       ]}
     />
-    <section className="insight-notes">
-      <SectionHeading>About the data</SectionHeading>
-      <ul>
-        <li>Source: Friedlingstein et al., &quot;Global Carbon Budget 2026&quot;, <a href={p.url} target="_blank" rel="noreferrer">Earth System Science Data</a> preprint, November {now[0]}, and its <a href={p.data} target="_blank" rel="noreferrer">published data</a>.</li>
-        <li>Fossil emissions cover coal, oil, gas, cement and gas flaring, less the CO2 that cement takes back up over time.</li>
-        <li>The {now[0]} figures are projections from data for part of the year. The range covers the growth rate only, and runs from a fall of {Math.abs(p.low)}% to a rise of {p.high}%.</li>
-        <li>Projections can flip. The last two times the project forecast a small fall, for 2015 and 2016, its first estimate with actual data showed small rises; later revisions turned both back into falls.</li>
-        <li>Counting deforestation and fires, total CO2 emissions are projected to rise, from 42.8 to 43.3 billion tonnes. The paper puts part of the rise down to Southeast Asia, as El Niño sets in.</li>
-        <li>Growth rates correct for the extra day in leap years, as the paper does.</li>
-        <li>How the oil price moved this year: <a href={`${BASE}/fuel/crude-oil`}>crude oil prices since 1970</a>.</li>
-      </ul>
-    </section>
+    <AboutData>
+      <li>Source: Friedlingstein et al., &quot;Global Carbon Budget 2026&quot;, <a href={p.url} target="_blank" rel="noreferrer">Earth System Science Data</a> preprint, November {now[0]}, and its <a href={p.data} target="_blank" rel="noreferrer">published data</a>.</li>
+      <li>Fossil emissions cover coal, oil, gas, cement and gas flaring, less the CO2 that cement takes back up over time.</li>
+      <li>The {now[0]} figures are projections from data for part of the year. The range covers the growth rate only, and runs from a fall of {Math.abs(p.low)}% to a rise of {p.high}%.</li>
+      <li>Projections can flip. The last two times the project forecast a small fall, for 2015 and 2016, its first estimate with actual data showed small rises; later revisions turned both back into falls.</li>
+      <li>Counting deforestation and fires, total CO2 emissions are projected to rise, from 42.8 to 43.3 billion tonnes. The paper puts part of the rise down to Southeast Asia, as El Niño sets in.</li>
+      <li>Growth rates correct for the extra day in leap years, as the paper does.</li>
+      <li>How the oil price moved this year: <a href={`${BASE}/fuel/crude-oil`}>crude oil prices since 1970</a>.</li>
+    </AboutData>
   </>;
 }
 
@@ -1525,17 +1497,14 @@ function WorldEnergyInsight({ page }) {
         { label: 'Comparison', content: <DataTable rows={ends} columns={scenarioColumns} rowKey={(s) => s.id} /> },
       ]}
     />
-    <section className="insight-notes">
-      <SectionHeading>About the data</SectionHeading>
-      <ul>
-        <li>Useful energy is what is left after waste heat: electricity counts 90% of generation, coal and gas burnt directly about half, oil under a third and traditional biomass a quarter. On this measure electricity weighs more than in primary energy, so solar&apos;s share is higher than the usual primary-energy figure.</li>
-        <li>{p.estimateYear} is an estimate: {p.lastActual} grown by world power generation by source from January to {new Date(`${p.electricityThrough}-01`).toLocaleString('en-US', { month: 'long' })} against the same months a year earlier (<a href={p.ember} target="_blank" rel="noreferrer">Ember</a>), and the projected change in coal, oil and gas use (<a href={p.gcb} target="_blank" rel="noreferrer">Global Carbon Budget</a>).</li>
-        <li>The scenarios come from <a href={p.iea} target="_blank" rel="noreferrer">IEA World Energy Outlook 2026</a>, <a href={p.bp} target="_blank" rel="noreferrer">bp Energy Outlook 2025</a> and <a href={p.way} target="_blank" rel="noreferrer">Way et al. (2022)</a>. Each is converted with the same factors as the history and joins the {p.estimateYear} estimate in a straight line by {p.blendEnd}; published years are joined in straight lines.</li>
-        <li>Hydrogen and other fuels made from power or fuel carry energy rather than produce it, so their useful energy is counted under what made them, and the power or fuel used to make them is not counted twice. In the Way et al. scenarios we credit these fuels to nuclear, wind and solar in proportion to their power, not to hydro or bioenergy, which rivers and land limit.</li>
-        <li>The scenarios model costs, policies and demand; Way et al. and the IEA include batteries and hydrogen for backup power. None models the supply of materials such as copper and lithium.</li>
-        <li>Figures before 1965 come from decade estimates, joined in straight lines between them. History: <a href={p.owid} target="_blank" rel="noreferrer">Our World in Data</a> (Vaclav Smil, Energy Institute and Ember data).</li>
-      </ul>
-    </section>
+    <AboutData>
+      <li>Useful energy is what is left after waste heat: electricity counts 90% of generation, coal and gas burnt directly about half, oil under a third and traditional biomass a quarter. On this measure electricity weighs more than in primary energy, so solar&apos;s share is higher than the usual primary-energy figure.</li>
+      <li>{p.estimateYear} is an estimate: {p.lastActual} grown by world power generation by source from January to {new Date(`${p.electricityThrough}-01`).toLocaleString('en-US', { month: 'long' })} against the same months a year earlier (<a href={p.ember} target="_blank" rel="noreferrer">Ember</a>), and the projected change in coal, oil and gas use (<a href={p.gcb} target="_blank" rel="noreferrer">Global Carbon Budget</a>).</li>
+      <li>The scenarios come from <a href={p.iea} target="_blank" rel="noreferrer">IEA World Energy Outlook 2026</a>, <a href={p.bp} target="_blank" rel="noreferrer">bp Energy Outlook 2025</a> and <a href={p.way} target="_blank" rel="noreferrer">Way et al. (2022)</a>. Each is converted with the same factors as the history and joins the {p.estimateYear} estimate in a straight line by {p.blendEnd}; published years are joined in straight lines.</li>
+      <li>Hydrogen and other fuels made from power or fuel carry energy rather than produce it, so their useful energy is counted under what made them, and the power or fuel used to make them is not counted twice. In the Way et al. scenarios we credit these fuels to nuclear, wind and solar in proportion to their power, not to hydro or bioenergy, which rivers and land limit.</li>
+      <li>The scenarios model costs, policies and demand; Way et al. and the IEA include batteries and hydrogen for backup power. None models the supply of materials such as copper and lithium.</li>
+      <li>Figures before 1965 come from decade estimates, joined in straight lines between them. History: <a href={p.owid} target="_blank" rel="noreferrer">Our World in Data</a> (Vaclav Smil, Energy Institute and Ember data).</li>
+    </AboutData>
   </>;
 }
 
@@ -1612,13 +1581,10 @@ function NuclearInsight({ page }) {
       ]}
       footer={source}
     />
-    <section className="insight-notes">
-      <SectionHeading>About the data</SectionHeading>
-      <ul>
-        <li>Ember compiles each country&apos;s official statistics. Some report gross output, others net: France&apos;s {twh(at(france, last))} is gross, and its grid operator reports 373 TWh net.</li>
-        <li>Ukraine&apos;s figures stop in 2022; the world total includes Ember&apos;s estimate for it since. Figures for Switzerland, Pakistan, South Africa and Armenia start in 2000.</li>
-      </ul>
-    </section>
+    <AboutData>
+      <li>Ember compiles each country&apos;s official statistics. Some report gross output, others net: France&apos;s {twh(at(france, last))} is gross, and its grid operator reports 373 TWh net.</li>
+      <li>Ukraine&apos;s figures stop in 2022; the world total includes Ember&apos;s estimate for it since. Figures for Switzerland, Pakistan, South Africa and Armenia start in 2000.</li>
+    </AboutData>
   </>;
 }
 
@@ -1678,17 +1644,14 @@ function StateGenerationInsight({ page }) {
         { label: 'Every state', short: 'States', content: <ShowMore total={flows.length} initial={15} noun="states">{(n) => <DataTable rows={flows.slice(0, n)} rowKey={(r) => r.code} columns={[{ key: 'name', header: 'State', render: (r) => r.name }, { key: 'made', header: 'Generated by large plants, TWh', align: 'right', render: (r) => terawatt(r.made) }, { key: 'net', header: 'Net from other states', align: 'right', render: (r) => signedTwh(r.change) }, { key: 'abroad', header: 'Net from abroad', align: 'right', hideBelow: 'sm', render: (r) => (Math.abs(r.abroad) < 0.05 ? '0' : signedTwh(r.abroad)) }]} />}</ShowMore> },
       ]}
     />
-    <section className="insight-notes">
-      <SectionHeading>About the data</SectionHeading>
-      <ul>
-        <li>The map shows where electricity is generated, not where it is used. Hoover Dam counts in both Arizona and Nevada, each with its own turbines, and hydro made {inShare(nv, 'hydro')} of Nevada&apos;s electricity.</li>
-        <li>Solar includes rooftop and other small panels, which EIA estimates from {p.roofFrom} and reports outside its state totals. Counting large plants only, {SOURCE[caLarge.top.key].name.toLowerCase()} leads in California with {whole(caLarge.top.share)}, against {whole(ca.top.share)} for solar when all panels count.</li>
-        <li>Years to {p.last} are final. The {latest} come from EIA&apos;s monthly survey and will be revised; close states such as Colorado, Oklahoma and Wisconsin can change places.</li>
-        <li>Counts cover the 50 states. DC is on the map, but generates less in a year than a single large plant.</li>
-        <li>Oil is petroleum burned in power plants, mostly fuel oil and diesel, and petroleum coke. Biomass is wood, landfill gas and waste. Other is geothermal, industrial gases, storage and small amounts EIA withholds by source. Alaska and Hawaii have no link to other states.</li>
-        <li>Sources: EIA <a href={p.annual} target="_blank" rel="noreferrer">state electricity data</a>, <a href={p.monthly} target="_blank" rel="noreferrer">Electric Power Monthly</a> and <a href={p.seds} target="_blank" rel="noreferrer">State Energy Data System</a>.</li>
-      </ul>
-    </section>
+    <AboutData>
+      <li>The map shows where electricity is generated, not where it is used. Hoover Dam counts in both Arizona and Nevada, each with its own turbines, and hydro made {inShare(nv, 'hydro')} of Nevada&apos;s electricity.</li>
+      <li>Solar includes rooftop and other small panels, which EIA estimates from {p.roofFrom} and reports outside its state totals. Counting large plants only, {SOURCE[caLarge.top.key].name.toLowerCase()} leads in California with {whole(caLarge.top.share)}, against {whole(ca.top.share)} for solar when all panels count.</li>
+      <li>Years to {p.last} are final. The {latest} come from EIA&apos;s monthly survey and will be revised; close states such as Colorado, Oklahoma and Wisconsin can change places.</li>
+      <li>Counts cover the 50 states. DC is on the map, but generates less in a year than a single large plant.</li>
+      <li>Oil is petroleum burned in power plants, mostly fuel oil and diesel, and petroleum coke. Biomass is wood, landfill gas and waste. Other is geothermal, industrial gases, storage and small amounts EIA withholds by source. Alaska and Hawaii have no link to other states.</li>
+      <li>Sources: EIA <a href={p.annual} target="_blank" rel="noreferrer">state electricity data</a>, <a href={p.monthly} target="_blank" rel="noreferrer">Electric Power Monthly</a> and <a href={p.seds} target="_blank" rel="noreferrer">State Energy Data System</a>.</li>
+    </AboutData>
   </>;
 }
 
@@ -1750,20 +1713,17 @@ function FullTankInsight({ page }) {
         { label: 'Full tank', content: <ValueBars rows={euros((r) => r.gas.tank)} colour={SERIES_COLOURS[0]} format={(v) => amount({}, v)} /> },
       ]}
     />
-    <section className="insight-notes">
-      <SectionHeading>About the data</SectionHeading>
-      <ul>
-        <li>Take-home pay is for a single person without children on the average full-time wage in {p.year}, after income tax and social contributions. Average pay is above what the typical worker earns.</li>
-        <li>US pay comes from the OECD and EU pay from Eurostat, which use the same definition but separate models. Health insurance premiums are not deducted from US pay.</li>
-        <li>US and EU prices are national averages at the pump including taxes, over the latest four weeks that every country has reported.</li>
-        <li>The world map uses pay before tax, because take-home pay is not published for most countries, so its shares are lower than those in the bar charts. Average pay is the average full-time wage in the OECD and the EU. Elsewhere, and for median pay, it covers all employees, part-time workers included. In China it covers urban private companies; state-owned and other firms pay more. Surveys differ between countries, so compare the bands, not the decimals.</li>
-        <li>Prices are divided by pay in the same currency. On the map, pay from {w.oldest} to {w.payYear - 1} is raised with consumer prices to {w.payYear}, using IMF figures.</li>
-        <li>Prices on the map are for standard gasoline at the pump, and for Indonesia the subsidized grade most drivers buy. Cheaper rationed fuel is not counted, except in Malaysia, where citizens pay a fixed price.</li>
-        <li>Gas is regular in the US and Euro-super 95, the standard grade, in the EU.</li>
-        <li>The tank is the same size everywhere. The chart does not show how much people drive or how much fuel their cars use.</li>
-        <li>Sources: EIA <a href="https://www.eia.gov/petroleum/gasdiesel/" target="_blank" rel="noreferrer">weekly fuel prices</a>, European Commission <a href="https://energy.ec.europa.eu/data-and-analysis/weekly-oil-bulletin_en" target="_blank" rel="noreferrer">Weekly Oil Bulletin</a>, Eurostat <a href={p.eurostatPage} target="_blank" rel="noreferrer">net earnings</a>, OECD <a href={p.oecdPage} target="_blank" rel="noreferrer">Taxing Wages</a>, ILO <a href={w.ilo} target="_blank" rel="noreferrer">earnings</a>, OpenVan.camp, and national statistics offices for pay in Armenia, China, Georgia, Kenya, Malaysia, Moldova, Pakistan, Russia, South Africa, Taiwan and Ukraine.</li>
-      </ul>
-    </section>
+    <AboutData>
+      <li>Take-home pay is for a single person without children on the average full-time wage in {p.year}, after income tax and social contributions. Average pay is above what the typical worker earns.</li>
+      <li>US pay comes from the OECD and EU pay from Eurostat, which use the same definition but separate models. Health insurance premiums are not deducted from US pay.</li>
+      <li>US and EU prices are national averages at the pump including taxes, over the latest four weeks that every country has reported.</li>
+      <li>The world map uses pay before tax, because take-home pay is not published for most countries, so its shares are lower than those in the bar charts. Average pay is the average full-time wage in the OECD and the EU. Elsewhere, and for median pay, it covers all employees, part-time workers included. In China it covers urban private companies; state-owned and other firms pay more. Surveys differ between countries, so compare the bands, not the decimals.</li>
+      <li>Prices are divided by pay in the same currency. On the map, pay from {w.oldest} to {w.payYear - 1} is raised with consumer prices to {w.payYear}, using IMF figures.</li>
+      <li>Prices on the map are for standard gasoline at the pump, and for Indonesia the subsidized grade most drivers buy. Cheaper rationed fuel is not counted, except in Malaysia, where citizens pay a fixed price.</li>
+      <li>Gas is regular in the US and Euro-super 95, the standard grade, in the EU.</li>
+      <li>The tank is the same size everywhere. The chart does not show how much people drive or how much fuel their cars use.</li>
+      <li>Sources: EIA <a href="https://www.eia.gov/petroleum/gasdiesel/" target="_blank" rel="noreferrer">weekly fuel prices</a>, European Commission <a href="https://energy.ec.europa.eu/data-and-analysis/weekly-oil-bulletin_en" target="_blank" rel="noreferrer">Weekly Oil Bulletin</a>, Eurostat <a href={p.eurostatPage} target="_blank" rel="noreferrer">net earnings</a>, OECD <a href={p.oecdPage} target="_blank" rel="noreferrer">Taxing Wages</a>, ILO <a href={w.ilo} target="_blank" rel="noreferrer">earnings</a>, OpenVan.camp, and national statistics offices for pay in Armenia, China, Georgia, Kenya, Malaysia, Moldova, Pakistan, Russia, South Africa, Taiwan and Ukraine.</li>
+    </AboutData>
   </>;
 }
 
@@ -1827,15 +1787,12 @@ function ElectricityUseInsight({ page }) {
       ]}
       footer={<p className="chart-note">Latest prices: <a href={`${BASE}/electricity`}>electricity prices by state</a>.</p>}
     />
-    <section className="insight-notes">
-      <SectionHeading>About the data</SectionHeading>
-      <ul>
-        <li>These are sales from the grid. Power that homes make and use themselves, such as from rooftop solar, is not counted. Home panels in California made about {number(get('CA').solar)} kWh per person in {last}. Adding all of it to grid use would still leave California&apos;s homes among the five lowest.</li>
-        <li>A state with few people and large industry ranks high on use per person. That says little about how its residents live.</li>
-        <li>Most data centers count as businesses. Trains and transit are counted with businesses too. Utilities sometimes move customers between groups, which can cause jumps in a single year.</li>
-        <li>Figures to {p.sedsLast} come from EIA&apos;s {link(p.seds, 'State Energy Data System')}. {last} is {link(p.eia861, 'EIA sales by state')} divided by the {link(p.census, 'Census Bureau')} population estimate. Solar is an {link(p.solar, 'EIA estimate')}.</li>
-      </ul>
-    </section>
+    <AboutData>
+      <li>These are sales from the grid. Power that homes make and use themselves, such as from rooftop solar, is not counted. Home panels in California made about {number(get('CA').solar)} kWh per person in {last}. Adding all of it to grid use would still leave California&apos;s homes among the five lowest.</li>
+      <li>A state with few people and large industry ranks high on use per person. That says little about how its residents live.</li>
+      <li>Most data centers count as businesses. Trains and transit are counted with businesses too. Utilities sometimes move customers between groups, which can cause jumps in a single year.</li>
+      <li>Figures to {p.sedsLast} come from EIA&apos;s {link(p.seds, 'State Energy Data System')}. {last} is {link(p.eia861, 'EIA sales by state')} divided by the {link(p.census, 'Census Bureau')} population estimate. Solar is an {link(p.solar, 'EIA estimate')}.</li>
+    </AboutData>
   </>;
 }
 
@@ -1873,18 +1830,16 @@ function EuropePowerInsight({ page }) {
       description={`Euros per megawatt-hour in ${y - 7}, ${y - 3} and ${y}, Central European Time.`}
       tabs={[{ label: 'Chart', content: <HourLines power={e} /> }]}
     />
-    <section className="insight-notes">
-      <SectionHeading>About the data</SectionHeading>
-      <ul>
-        <li>These are wholesale prices, set the day before in an auction for each hour. Home bills add grid fees, taxes and the supplier&apos;s costs. €100 per megawatt-hour is 10 euro cents per kilowatt-hour.</li>
-        <li>Prices come from <a href="https://ember-energy.org/data/european-wholesale-electricity-price-data" target="_blank" rel="noreferrer">Ember</a> (CC BY 4.0), which cleans figures from ENTSO-E and the British and Irish markets. We averaged them by hour, month and year.</li>
-        <li>Germany, Austria and Luxembourg use Bundesnetzagentur | <a href="https://www.smard.de/en" target="_blank" rel="noreferrer">SMARD.de</a> (CC BY 4.0) from October 2025, because Ember&apos;s figures for the first two then include a second, smaller auction.</li>
-        <li>Italy, Norway, Sweden and Denmark have several price zones, shown here as one national average. A single zone can be far higher or lower, and can fall below zero when the average does not.</li>
-        <li>Since October 2025 most markets set prices every 15 minutes. An hour is the average of its four quarters, and counts as below zero when that average is.</li>
-        <li>Averages across countries count each country equally. A country without prices for at least 95% of a period is hatched, and British prices arrive several days late. Moldova is left out because its prices look unreliable.</li>
-        <li>{y} runs to {dateLabel(e.through)}. Map outlines: Natural Earth.</li>
-      </ul>
-    </section>
+    <AboutData>
+      <li>These are wholesale prices, set in a daily auction for each hour of the next day. Household bills also include grid fees, taxes and supplier costs.</li>
+      <li>€100 per megawatt-hour is 10 cents per kilowatt-hour.</li>
+      <li>Most markets have set prices every 15 minutes since October 2025. We average the four prices in each hour.</li>
+      <li>European averages give every country the same weight.</li>
+      <li>Italy, Norway, Sweden and Denmark have several price zones. We show the national average, so prices in a single zone can be far higher or lower.</li>
+      <li>Hatched countries have prices for less than 95% of the period. British prices arrive several days late.</li>
+      <li>Moldova is left out because its prices look unreliable.</li>
+      <li>Sources: {EMBER_PRICES} (CC BY 4.0), prices to {longDate(e.through)}; Bundesnetzagentur | {SMARD} (CC BY 4.0), prices for Germany, Austria and Luxembourg since October 2025; Natural Earth, map outlines.</li>
+    </AboutData>
   </>;
 }
 

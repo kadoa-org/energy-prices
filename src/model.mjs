@@ -16,6 +16,8 @@ export function pageKey(pathname) {
 
 export const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 export const dateLabel = (iso) => { if (!iso) return ''; const [y, m, d] = iso.split('-'); return `${Number(d)} ${MONTHS[Number(m) - 1].slice(0, 3)} ${y}`; };
+// "29 December 2026", the date on an insight card.
+export const longDate = (iso) => { const [y, m, d] = iso.split('-'); return `${Number(d)} ${MONTHS[Number(m) - 1]} ${y}`; };
 export const monthLabel = (iso) => { if (!iso) return ''; const [y, m] = iso.split('-'); return `${MONTHS[Number(m) - 1]} ${y}`; };
 export const number = (n) => Number(n).toLocaleString('en-US');
 // A half rounds up, as EIA and BLS round their published figures. toFixed alone reads 5.015 as the binary number just
