@@ -13,7 +13,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
 import { createGunzip } from 'node:zlib';
-import { areaName, fuelSentence, missingNote } from '../src/headline.mjs';
+import { areaName, fuelLead, missingNote } from '../src/headline.mjs';
 import { addMonths, cents, dateLabel, eur, halfLabel, money, monthLabel } from '../src/model.mjs';
 
 const AGENT = 'Kadoa datasets research bot';
@@ -141,7 +141,7 @@ if (flag('pages')) {
     let known = null;
     if (page.kind === 'fuel') {
       const s = page.lines[0].summary, price = money(s.value), when = dateLabel(s.date), place = page.fuel.spot ? 'WTI' : page.location.slug ? areaName(page.location) : 'US';
-      says('title', title, price, place); says('description', description, price, when, place); says('first sentence', lede, price, when, place, page.fuel.unit); says('page', body, fuelSentence(page));
+      says('title', title, price, place); says('description', description, price, when, place); says('first sentence', lede, price, when, place, page.fuel.unit); says('page', body, fuelLead(page));
       if (page.fuel.spot) says('page', body, ...page.lines.map((l) => money(l.summary.value)));
       known = [...page.lines.map((l) => l.summary.value), page.usSummary.value].map((v) => money(v));
     } else if (page.kind === 'state' || page.kind === 'utility') {

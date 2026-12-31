@@ -27,12 +27,13 @@ import { CARS, FAST_CHARGING, FUEL_ORDER, UNITS, carCosts, carFullRange, carRang
 import { StapleChart, StapleRanking, ValueRanking, monthTime, stapleScales } from './StaplesChart';
 import { BASE, HOME, addDays, addMonths, cents, dataPath, dateLabel, eur, halfLabel, longDate, money, monthLabel, number, pctLabel, slugify } from './model.mjs';
 import { priceText } from './format.mjs';
-import { countrySentence, electricitySentence, europeSentence, fuelSentence, missingNote, theCountry, utilitySentence, weekText } from './headline.mjs';
+import { COUNTRIES, STATES } from './areas.mjs';
+import { againstUS, areaName, electricitySentence, europeSentence, fuelLead, fuelSentence, inArea, missingNote, theCountry, utilitySentence, weekText } from './headline.mjs';
 
 const REPO = 'https://github.com/kadoa-org/energy-prices';
 const stateUrl = (slug) => `${BASE}/electricity/${slug}`;
 const utilityUrl = (stateSlug, slug) => `${BASE}/electricity/${stateSlug}/${slug}`;
-const OWNERSHIP = { 'Investor Owned': 'Investor-owned', Cooperative: 'Cooperative', Municipal: 'Municipal', Federal: 'Federal', State: 'State', 'Political Subdivision': 'Public power district' };
+const OWNERSHIP = { 'Investor Owned': 'Investor-owned', Cooperative: 'Cooperative', Municipal: 'Municipal', Federal: 'Federal', State: 'State', 'Political Subdivision': 'Public power' };
 const fuelUrl = (slug) => `${BASE}/fuel/${slug}`;
 const FUELS = [['gasoline', 'Gasoline'], ['diesel', 'Diesel'], ['heating-oil', 'Heating oil'], ['propane', 'Propane'], ['crude-oil', 'Crude oil']];
 const perGallon = (v) => money(v, v >= 100 ? 0 : 2);
@@ -54,7 +55,7 @@ export function Shell({ page, children }) {
   return <><a className="skip-link" href="#main-content">Skip to content</a>
     <SiteHeader brand="⚡ Energy Price Monitor" brandHref={HOME} brandSuffix={<a href="https://www.kadoa.com" target="_blank" rel="noreferrer" className="dk-header-link">by Kadoa</a>} right={<span className="header-right"><LiveBadge>Updated weekly</LiveBadge><GitHubButton repo="kadoa-org/energy-prices" /><Button inverse onClick={() => setSearch(true)} aria-label="Search (Cmd+K)">Search <kbd className="header-kbd">⌘K</kbd></Button></span>} />
     <CommandPalette open={search} onClose={() => setSearch(false)} dataPath={dataPath(page?.common)} />
-    <NavBar collapse items={[{ href: HOME, label: 'Overview', active: kind === 'home' }, { href: `${BASE}/fuel`, label: 'Fuel prices', active: kind === 'fuel' || kind === 'fuels' }, { href: `${BASE}/electricity`, label: 'Electricity', active: kind === 'electricity' || kind === 'state' || kind === 'electricityMap' }, { href: `${BASE}/europe`, label: 'Europe', active: kind === 'europe' || kind === 'country' }, { href: `${BASE}/rate-cases`, label: 'Rate cases', active: kind === 'rateCases' }, { href: `${BASE}/insights`, label: 'Insights', active: kind === 'insights' || kind === 'insight' }, { href: `${BASE}/about`, label: 'About the data', end: true, active: kind === 'about' }]} />
+    <NavBar collapse items={[{ href: HOME, label: 'Overview', active: kind === 'home' }, { href: `${BASE}/fuel`, label: 'Fuel prices', active: kind === 'fuel' || kind === 'fuels' }, { href: `${BASE}/electricity`, label: 'Electricity', active: kind === 'electricity' || kind === 'state' || kind === 'utility' || kind === 'electricityMap' }, { href: `${BASE}/europe`, label: 'Europe', active: kind === 'europe' || kind === 'country' }, { href: `${BASE}/rate-cases`, label: 'Rate cases', active: kind === 'rateCases' }, { href: `${BASE}/insights`, label: 'Insights', active: kind === 'insights' || kind === 'insight' }, { href: `${BASE}/about`, label: 'About the data', end: true, active: kind === 'about' }]} />
     {/* The newest insight, on every page but its own; the data build decides what and until when. */}
     {announce && page.key !== announce.key && <PhaseBanner tag="New" label="Insight:" href={announce.href}>{announce.title}</PhaseBanner>}
     <main id="main-content" className="dk-container main">{children}</main><SiteFooter current="energy-prices" /></>;
@@ -208,20 +209,35 @@ function Overview({ page }) {
 // drawn as lines of one chart, and location as an area type and area name pair ("Filter results by location") that
 // moves between pages.
 const RANGES = [['365', '1 year'], ['1825', '5 years'], ['all', 'All']];
-const AREA_TYPES = [['us', 'United States'], ['padd', 'Region'], ['state', 'State'], ['city', 'City']];
-const AREA_GROUPS = { us: 'United States', padd: 'Regions', state: 'States', city: 'Cities' };
+// Area types in menu and table order; the US average stands on its own.
+const AREA_GROUPS = [['padd', 'Regions'], ['state', 'States'], ['city', 'Cities']];
 // "Regular" reads as a word in a sentence; "WTI, Cushing" keeps its capitals.
 const gradeWord = (g) => (/^[A-Z][a-z]+$/.test(g) ? g.toLowerCase() : g);
 // What a card says about coverage, in place of a second link to the same page.
 const locationUrl = (fuelSlug, slug) => (slug ? `${BASE}/fuel/${fuelSlug}/${slug}` : fuelUrl(fuelSlug));
-function Breadcrumbs({ items }) {
-  return <nav className="govuk-breadcrumbs" aria-label="Breadcrumb"><ol className="govuk-breadcrumbs__list">
-    {items.map((it) => <li className="govuk-breadcrumbs__list-item" key={it.label}>{it.href ? <a className="govuk-breadcrumbs__link" href={it.href}>{it.label}</a> : <span aria-current="page">{it.label}</span>}</li>)}
-  </ol></nav>;
+// The menus above the figures: each option is its own page, so choosing one opens it. An option list may be grouped.
+function PageMenus({ children }) { return <div className="page-menus">{children}</div>; }
+function PageMenu({ label, value, options, groups, onChange }) {
+  const option = (o) => <option key={o.value} value={o.value}>{o.label}</option>;
+  return <label>{label}<select value={value} onChange={(e) => onChange(e.target.value)}>
+    {options?.map(option)}
+    {groups?.map(([name, list]) => <optgroup key={name} label={name}>{list.map(option)}</optgroup>)}
+  </select></label>;
 }
-// The fuels as a sub navigation for sibling sections: the current one marked.
-function FuelNav({ current }) {
-  return <nav className="sub-navigation" aria-label="Fuels"><ul className="sub-navigation__list">{FUELS.map(([slug, name]) => <li className="sub-navigation__item" key={slug}><a className="sub-navigation__link" href={fuelUrl(slug)} aria-current={slug === current ? 'page' : undefined}>{name}</a></li>)}</ul></nav>;
+const openPage = (href) => { window.location.href = href; };
+// Another fuel opens for the same area where EIA surveys it there, and for the US where it does not.
+async function openFuel(slug, area) {
+  const url = locationUrl(slug, area);
+  const found = area && await fetch(url, { method: 'HEAD' }).then((r) => r.ok, () => false);
+  openPage(found ? url : fuelUrl(slug));
+}
+function FuelMenus({ fuel, location, locations }) {
+  const option = (l) => ({ value: l.slug ?? '', label: l.slug ? areaName(l) : 'US average' });
+  const groups = AREA_GROUPS.map(([type, name]) => [name, locations.filter((l) => l.type === type).map(option)]).filter(([, list]) => list.length);
+  return <PageMenus>
+    <PageMenu label="Fuel" value={fuel.slug} options={FUELS.map(([value, label]) => ({ value, label }))} onChange={(v) => openFuel(v, location.slug)} />
+    {locations.length > 1 && <PageMenu label="Area" value={location.slug ?? ''} options={locations.filter((l) => !l.slug).map(option)} groups={groups} onChange={(v) => openPage(locationUrl(fuel.slug, v || null))} />}
+  </PageMenus>;
 }
 function FuelIndex({ page }) {
   return <>
@@ -238,35 +254,22 @@ function FuelIndex({ page }) {
     <SinceBase staples={page.staples} common={page.common} />
   </>;
 }
-// Area type, then area name. Each area is its own page, so choosing one navigates; the type only narrows the names.
-function LocationFilter({ fuel, location, locations }) {
-  const [type, setType] = useState(location.type);
-  const types = AREA_TYPES.filter(([t]) => locations.some((l) => l.type === t));
-  const names = locations.filter((l) => l.type === type);
-  const go = (slug) => { window.location.href = locationUrl(fuel.slug, slug); };
-  return <details className="govuk-details location-filter" open>
-    <summary className="govuk-details__summary"><span className="govuk-details__summary-text">Filter results by location</span></summary>
-    <div className="govuk-details__text location-filter__row">
-      <label>Area type<select value={type} onChange={(e) => { const t = e.target.value; setType(t); if (t === 'us') go(null); }}>{types.map(([t, l]) => <option key={t} value={t}>{l}</option>)}</select></label>
-      <label>Area name<select value={type === location.type ? location.slug ?? '' : ''} disabled={type === 'us'} onChange={(e) => go(e.target.value || null)}>
-        {type !== location.type && <option value="">Select area name</option>}
-        {names.map((l) => <option key={l.slug ?? 'us'} value={l.slug ?? ''}>{l.name}</option>)}
-      </select></label>
-      {location.slug && <a className="location-filter__reset" href={fuelUrl(fuel.slug)}>Reset</a>}
-    </div>
-  </details>;
-}
-// Every area and grade at once, Fingertips' "Compare areas" view: one table per area type, a column per grade.
-function CompareAreas({ fuel, location, compare, format }) {
+// Every area and grade at once: one table per area type, opening with the US average.
+function CompareAreas({ fuel, location, compare }) {
+  const single = fuel.grades.length === 1, us = compare.filter((r) => r.type === 'us');
+  const name = (r) => (r.slug ? areaName(r) : 'US average');
   const columns = [
-    { key: 'name', header: 'Area', width: '40%', render: (r) => (r.slug === location.slug ? <strong>{r.name}</strong> : <a className="cell-link" href={locationUrl(fuel.slug, r.slug)}>{r.name}</a>) },
-    ...fuel.grades.map((g) => ({ key: g, header: fuel.grades.length > 1 ? g : 'Latest', align: 'right', width: `${60 / fuel.grades.length}%`, render: (r) => (r.grades[g] ? <><span className="cell-quote">{format(r.grades[g].value)}</span><span className="cell-note"><Change value={r.grades[g].yearChange} /></span></> : '–') })),
+    { key: 'name', header: 'Area', width: '40%', render: (r) => (r.slug === location.slug ? <strong>{name(r)}</strong> : <a className="cell-link" href={locationUrl(fuel.slug, r.slug)}>{name(r)}</a>) },
+    ...(single ? [
+      { key: 'price', header: 'Latest', align: 'right', width: '30%', render: (r) => perGallon(r.grades[fuel.grades[0]]?.value) },
+      { key: 'year', header: 'Year change', align: 'right', width: '30%', render: (r) => <ChangeTag value={r.grades[fuel.grades[0]]?.yearChange} size="small" /> },
+    ] : fuel.grades.map((g) => ({ key: g, header: g, align: 'right', width: `${60 / fuel.grades.length}%`, render: (r) => (r.grades[g] ? <><span className="cell-quote">{perGallon(r.grades[g].value)}</span><span className="cell-note"><Change value={r.grades[g].yearChange} /></span></> : '–') }))),
   ];
-  const groups = AREA_TYPES.map(([t]) => [t, compare.filter((r) => r.type === t)]).filter(([, rows]) => rows.length);
-  return <Section title="Compare prices by area" hint={`Latest week for every area EIA surveys, ${fuel.unit}, with the change on a year ago under each price.`}>
-    {groups.map(([t, rows]) => <div className="compare-group" key={t}>
-      {groups.length > 1 && <h3 className="compare-group__title">{AREA_GROUPS[t]}</h3>}
-      <DataTable rows={rows} columns={columns} rowKey={(r) => r.slug ?? 'us'} />
+  const groups = AREA_GROUPS.map(([type, title]) => [title, compare.filter((r) => r.type === type)]).filter(([, rows]) => rows.length);
+  return <Section title="Prices by area" hint={`Latest week, ${fuel.unit}${single ? '' : ', with the change on a year ago under each price'}.`}>
+    {groups.map(([title, rows], i) => <div className="compare-group" key={title}>
+      {groups.length > 1 && <h3 className="compare-group__title">{title}</h3>}
+      <DataTable plain rows={i ? rows : [...us, ...rows]} columns={columns} rowKey={(r) => r.slug ?? 'us'} />
     </div>)}
   </Section>;
 }
@@ -308,30 +311,26 @@ function Fuel({ page }) {
   // A spot price is a market price, not an average of places: WTI and Brent are named, not called the US average.
   const place = fuel.spot ? 'spot price' : isUS ? 'US average' : location.name;
   return <>
-    {/* The fuel tabs below already name the fuel, so only a state page gets breadcrumbs: its link back to the US page. */}
-    {!isUS && <Breadcrumbs items={[{ label: 'Fuel prices', href: `${BASE}/fuel` }, { label: fuel.name, href: fuelUrl(fuel.slug) }, { label: location.name }]} />}
-    <FuelNav current={fuel.slug} />
-    <div className="hero detail-hero"><div><h1 className="dk-h1">{isUS ? fuel.title : `${fuel.title} in ${location.name}`}</h1><p className="lede">{fuelSentence(page)}</p><p className="dk-hint">{fuel.description}</p></div></div>
+    <div className="hero detail-hero"><div><h1 className="dk-h1">{isUS ? fuel.title : `${fuel.title} ${inArea(location)}`}</h1><p className="lede">{fuelLead(page)}</p></div></div>
+    <FuelMenus fuel={fuel} location={location} locations={locations} />
     <KeyFigures
-      description={fuel.spot ? `${lines[0].grade} spot price, ${unit}.` : `${place}${fuel.grades.length > 1 ? `, ${gradeWord(lines[0].grade)}` : ''}, ${unit}.`}
-      context={(!isUS || page.related) && <>
-        {!isUS && `${location.name}: ${format(h.value)} ${unit}, against a US average of ${format(usSummary.value)}. `}
-        {page.related && <>Pump prices follow crude oil: <a href={fuelUrl(page.related.slug)}>{page.related.grade}</a> {format(page.related.summary.value)} {page.related.unit}, <ChangeTag value={page.related.summary.yearChange} size="small" /> on a year ago.</>}
-      </>}
+      heading={fuel.spot ? lines[0].grade : isUS ? 'US average' : `${areaName(location)} average`}
+      context={fuel.grades.length > 1 && !fuel.spot ? `${lines[0].grade}: ${fuel.description.replace(/^./, (c) => c.toLowerCase())}` : fuel.description}
       items={[
-        { label: 'Latest', value: format(h.value), note: `${fuel.spot ? 'Week to' : 'Week of'} ${dateLabel(h.date)}` },
-        { label: 'Past week', value: h.weekAgo ? <ChangeTag value={h.weekChange} /> : '–', note: h.weekAgo ? `From ${format(h.weekAgo[1])}` : 'No survey a week earlier' },
-        { label: 'Past year', value: h.yearAgo ? <ChangeTag value={h.yearChange} /> : '–', note: h.yearAgo ? `From ${format(h.yearAgo[1])}` : 'No survey a year earlier' },
-        { label: '12-month range', value: `${format(h.low[1])} to ${format(h.high[1])}`, note: 'Lowest and highest week' },
+        { label: 'Latest price', value: format(h.value), note: `${fuel.spot ? 'Week to' : 'Week of'} ${dateLabel(h.date)}` },
+        { label: 'Week change', value: h.weekAgo ? <ChangeTag value={h.weekChange} /> : '–', note: h.weekAgo ? `From ${format(h.weekAgo[1])}` : 'No survey a week earlier' },
+        { label: 'Year change', value: h.yearAgo ? <ChangeTag value={h.yearChange} /> : '–', note: h.yearAgo ? `From ${format(h.yearAgo[1])}` : 'No survey a year earlier' },
+        isUS || usSummary.date !== h.date
+          ? { label: '12-month range', value: `${format(h.low[1])} to ${format(h.high[1])}`, note: 'Lowest and highest week' }
+          : { label: 'US average', value: format(usSummary.value), note: againstUS(h.value, usSummary.value) },
       ]}
     />
     {stale && fuel.seasonal && <p className="dk-inset">EIA surveys {fuel.name.toLowerCase()} from October to March. These are the last figures of the winter of {Number(h.date.slice(0, 4)) - 1} to {h.date.slice(0, 4)}.{page.survey && <> {page.survey.publisher} also surveys in summer: {format(page.survey.summary.value)} {unit} in the week of {dateLabel(page.survey.summary.date)}.</>}</p>}
-    {locations.length > 1 && <LocationFilter fuel={fuel} location={location} locations={locations} />}
     {page.survey && stale && <StateSurvey survey={page.survey} eia={lines[0]} fuel={fuel} location={location} format={format} />}
     <ChartCard
       id="chart-title"
-      title={fuel.spot ? `${fuel.title}, ${fuel.grades.join(' and ')}` : `${fuel.title}, ${place}${byGrade ? ', by grade' : ''}`}
-      description={page.cpi && range !== '365' ? `${monthlyView ? 'Monthly average' : 'Weekly price'}, ${unit}. The dashed line is the first ${byGrade ? `${lines[0].grade.toLowerCase()} ` : ''}price shown, grown with inflation.` : `${monthlyView ? 'Monthly average' : 'Weekly price'}, ${unit}.`}
+      title={byGrade && !fuel.spot ? 'Price history by grade' : 'Price history'}
+      description={range !== '365' && inflation ? `${monthlyView ? 'Monthly averages. ' : ''}The dashed line is the first ${byGrade ? `${lines[0].grade.toLowerCase()} ` : ''}price shown, grown with inflation.` : monthlyView ? 'Monthly averages.' : undefined}
       date={`Up to and including the ${weekText(fuel, h.date)}`}
       tabs={[
         { label: 'Chart', content: <>
@@ -360,7 +359,7 @@ function Fuel({ page }) {
     {page.survey && !stale && <StateSurvey survey={page.survey} eia={lines[0]} fuel={fuel} location={location} format={format} />}
     {page.surveys && <SurveyTable rows={page.surveys} fuel={fuel} format={format} />}
     {page.europe && <EuropeCard europe={page.europe} product={fuel.slug} common={common} />}
-    {compare.length > 1 && <CompareAreas fuel={fuel} location={location} compare={compare} format={format} />}
+    {compare.length > 1 && <CompareAreas fuel={fuel} location={location} compare={compare} />}
     {page.monthly && <MonthlyAreas monthly={page.monthly} />}
   </>;
 }
@@ -395,7 +394,7 @@ function SurveyTable({ rows, fuel, format }) {
     { key: 'publisher', header: 'Survey', hideBelow: 'sm', render: (r) => r.publisher },
   ];
   return <Section title="State surveys" hint={`${[...new Set(rows.map((r) => r.publisher))].length} states also run their own ${fuel.name.toLowerCase()} survey, by region. Each row shows its latest week.`}>
-    <DataTable rows={rows} columns={columns} rowKey={(r) => r.id} />
+    <DataTable plain rows={rows} columns={columns} rowKey={(r) => r.id} />
     <p className="chart-note">Source: state energy offices, collected with Kadoa.</p>
   </Section>;
 }
@@ -413,7 +412,7 @@ function MonthlyAreas({ monthly }) {
     { key: 'since2019', header: 'Since Aug 2019', align: 'right', sortable: true, hideBelow: 'sm', render: (r) => <Change value={r.since2019} /> },
   ];
   return <Section title="Gas prices by metro area" hint={`Monthly average price in ${monthLabel(monthly.month)}, from the BLS consumer price survey.`}>
-    <DataTable rows={rows} columns={columns} rowKey={(r) => r.id} sort={sort} onSort={(key) => setSort((x) => ({ key, dir: x.key === key && x.dir === 'desc' ? 'asc' : 'desc' }))} />
+    <DataTable plain rows={rows} columns={columns} rowKey={(r) => r.id} sort={sort} onSort={(key) => setSort((x) => ({ key, dir: x.key === key && x.dir === 'desc' ? 'asc' : 'desc' }))} />
   </Section>;
 }
 
@@ -422,8 +421,9 @@ function Electricity({ page }) {
   const ranked = [...page.states].sort((a, b) => b.price12 - a.price12);
   return <>
     <div className="title-block"><h1 className="dk-h1">Electricity prices by state</h1><p className="lede">{electricitySentence('the US', page.us)}</p></div>
+    <PageMenus><PageMenu label="State" value="" options={[{ value: '', label: 'US average' }, ...STATES]} onChange={(v) => openPage(stateUrl(v))} /></PageMenus>
     <KeyFigures
-      context="Twelve-month figures, because bills rise and fall with the weather."
+      heading={`12 months to ${monthLabel(page.us.month)}`} context="A full year, because bills rise and fall with the weather."
       items={[
         { label: 'US average price', value: `${cents(page.us.price12)} a kWh`, note: <><ChangeTag value={page.us.price12Change} size="small" /> on a year ago</> },
         { label: 'US average bill', value: `${money(page.us.bill12, 0)} a month`, note: <><ChangeTag value={page.us.bill12Change} size="small" /> on a year ago</> },
@@ -511,7 +511,7 @@ function UtilitiesTable({ title, hint, utilities, stateSlug, showState = false }
     { key: 'customers', header: 'Homes', align: 'right', sortable: true, hideBelow: 'sm', render: (r) => number(r.customers) },
   ];
   return <Section title={title} hint={hint}>
-    <DataTable rows={rows} columns={columns} rowKey={(r) => r.code} sort={sort} onSort={(key) => setSort((x) => ({ key, dir: x.key === key && x.dir === 'desc' ? 'asc' : 'desc' }))} />
+    <DataTable plain rows={rows} columns={columns} rowKey={(r) => r.code} sort={sort} onSort={(key) => setSort((x) => ({ key, dir: x.key === key && x.dir === 'desc' ? 'asc' : 'desc' }))} />
   </Section>;
 }
 // A share below this means most homes in the state buy from someone the table cannot list, and the page says so.
@@ -560,10 +560,10 @@ function State({ page }) {
   const source = <>Source: <a href="https://www.eia.gov/electricity/monthly/" target="_blank" rel="noreferrer">EIA Electric Power Monthly</a>.</>;
   const file = `electricity-${s.slug}.csv`;
   return <>
-    <p className="back-link"><a href={`${BASE}/electricity`}>All states</a></p>
     <div className="hero detail-hero"><div><h1 className="dk-h1">Electricity prices in {s.name}</h1><p className="lede">{electricitySentence(s.name, s)}</p></div></div>
+    <PageMenus><PageMenu label="State" value={s.slug} options={[{ value: '', label: 'US average' }, ...STATES]} onChange={(v) => openPage(v ? stateUrl(v) : `${BASE}/electricity`)} /></PageMenus>
     <KeyFigures
-      context={`The US average was ${cents(us.price12)} a kWh and ${money(us.bill12, 0)} a month.`}
+      heading={`12 months to ${monthLabel(s.month)}`} context={`US average: ${cents(us.price12)} a kWh, ${money(us.bill12, 0)} a month.`}
       items={[
         { label: 'Average price', value: `${cents(s.price12)} a kWh`, note: <><ChangeTag value={s.price12Change} size="small" /> on a year ago</> },
         { label: 'Average bill', value: `${money(s.bill12, 0)} a month`, note: <><ChangeTag value={s.bill12Change} size="small" /> on a year ago</> },
@@ -571,6 +571,9 @@ function State({ page }) {
         { label: 'Price rank', value: `${page.rankPrice} of ${page.stateCount}`, note: '1 is the most expensive' },
       ]}
     />
+    <HistoryCard id="price-title" title="Electricity price" description="Average residential price a kilowatt-hour, by month." end={s.month} state={history.price} stateName={s.name} us={usHistory.price} format={(v) => `${v.toFixed(2)}¢`} axis={(v) => `${v}¢`} yTitle="Cents a kWh" columns="Cents a kWh" file={file} common={common} note={<>{source} Revenue over kilowatt-hours sold, including fixed charges.</>} />
+    <HistoryCard id="bill-title" title="Average monthly bill" description="What an average home pays a month. Bills peak in summer and winter." end={s.month} state={history.bill} stateName={s.name} us={usHistory.bill} format={(v) => money(v, 0)} yTitle="Dollars a month" columns="Bill" file={file} common={common} note={<>{source} EIA's own method for its average bill table.</>} />
+    {history.gas.length > 0 && <HistoryCard id="gas-title" title="Natural gas price" description="Average residential price a thousand cubic feet, by month. Summer prices are high because fixed charges are spread over little gas." end={history.gas.at(-1)[0]} state={history.gas} stateName={s.name} us={usHistory.gas} format={(v) => money(v)} yTitle="Dollars a Mcf" columns="Price a Mcf" file={file} common={common} note={<>Source: <a href="https://www.eia.gov/naturalgas/monthly/" target="_blank" rel="noreferrer">EIA Natural Gas Monthly</a>.</>} />}
     <VersusTable left={s.name} right="US" rows={[
       { label: `Average price, 12 months to ${monthLabel(s.month)}`, left: cents(s.price12), right: cents(us.price12) },
       { label: `Price in ${monthLabel(s.month)}`, left: cents(s.price?.value), right: cents(us.price?.value) },
@@ -580,9 +583,6 @@ function State({ page }) {
       { label: 'Price change, past year', left: changeOrDash(s.price12Change), right: changeOrDash(us.price12Change) },
       { label: 'Price change since 2019', left: changeOrDash(s.priceSince2019), right: changeOrDash(us.priceSince2019) },
     ]} />
-    <HistoryCard id="price-title" title="Electricity price" description="Average residential price a kilowatt-hour, by month." end={s.month} state={history.price} stateName={s.name} us={usHistory.price} format={(v) => `${v.toFixed(2)}¢`} axis={(v) => `${v}¢`} yTitle="Cents a kWh" columns="Cents a kWh" file={file} common={common} note={<>{source} Revenue over kilowatt-hours sold, including fixed charges.</>} />
-    <HistoryCard id="bill-title" title="Average monthly bill" description="What an average home pays a month. Bills peak in summer and winter." end={s.month} state={history.bill} stateName={s.name} us={usHistory.bill} format={(v) => money(v, 0)} yTitle="Dollars a month" columns="Bill" file={file} common={common} note={<>{source} EIA's own method for its average bill table.</>} />
-    {history.gas.length > 0 && <HistoryCard id="gas-title" title="Natural gas price" description="Average residential price a thousand cubic feet, by month. Summer prices are high because fixed charges are spread over little gas." end={history.gas.at(-1)[0]} state={history.gas} stateName={s.name} us={usHistory.gas} format={(v) => money(v)} yTitle="Dollars a Mcf" columns="Price a Mcf" file={file} common={common} note={<>Source: <a href="https://www.eia.gov/naturalgas/monthly/" target="_blank" rel="noreferrer">EIA Natural Gas Monthly</a>.</>} />}
     {page.utilities?.length > 0 && <UtilitiesTable title={`Utilities in ${s.name}`} hint={`Past 12 months, utilities with 10,000 homes or more. ${coverageNote(page.coverage, s.name)}`} utilities={page.utilities} stateSlug={s.slug} />}
     {page.rateCases?.length > 0 && <><RateCaseTables cases={page.rateCases} where={` in ${s.name}`} /><p className="chart-note related-link"><a href={`${BASE}/rate-cases`}>Rate cases in other states</a></p></>}
     {page.heating.length > 0 && <p className="dk-hint">Heating fuels in {s.name}: {page.heating.map((f, i) => <React.Fragment key={f.slug}>{i ? ', ' : ''}<a href={`${fuelUrl(f.slug)}/${f.area}`}>{f.name.toLowerCase()}</a></React.Fragment>)}.</p>}
@@ -595,10 +595,9 @@ function Utility({ page }) {
   const source = <>Source: <a href="https://www.eia.gov/electricity/data/eia861m/" target="_blank" rel="noreferrer">EIA-861M monthly utility survey</a>.</>;
   const choice = page.coverage != null && page.coverage < CHOICE_COVERAGE;
   return <>
-    <p className="back-link"><a href={stateUrl(st.slug)}>{st.name}</a></p>
-    <div className="hero detail-hero"><div><h1 className="dk-h1">{u.name} electricity rates</h1><p className="lede">{utilitySentence(u)}</p><p className="dk-hint">{OWNERSHIP[u.ownership] ?? u.ownership} utility, {number(u.customers)} homes in {st.name}. EIA lists it as {u.eiaName}.</p></div></div>
+    <div className="hero detail-hero"><div><h1 className="dk-h1">{u.name} electricity rates</h1><p className="lede">{utilitySentence(u)}</p></div></div>
     <KeyFigures
-      context={[missingNote(u), `The ${st.name} average was ${cents(st.price12)} a kWh and ${money(st.bill12, 0)} a month.`].filter(Boolean).join(' ')}
+      heading={`12 months to ${monthLabel(u.month)}`} context={<>{OWNERSHIP[u.ownership] ?? u.ownership} utility, {number(u.customers)} homes. {missingNote(u) && `${missingNote(u)} `}<a href={stateUrl(st.slug)}>{st.name} average</a>: {cents(st.price12)} a kWh, {money(st.bill12, 0)} a month.</>}
       items={[
         { label: 'Average price', value: u.price12 != null ? `${cents(u.price12)} a kWh` : '–', note: u.price12Change != null ? <><ChangeTag value={u.price12Change} size="small" /> on a year ago</> : 'No year to compare' },
         { label: 'Average bill', value: u.bill12 != null ? `${money(u.bill12, 0)} a month` : '–', note: u.bill12Change != null ? <><ChangeTag value={u.bill12Change} size="small" /> on a year ago</> : 'No year to compare' },
@@ -607,6 +606,8 @@ function Utility({ page }) {
       ]}
     />
     {choice && <p className="dk-inset">Many homes in {st.name} buy power from a retail supplier. These figures cover {u.name}'s own customers, who buy delivery and power from it.</p>}
+    <HistoryCard id="price-title" title="Electricity price" description="Average residential price a kilowatt-hour, by month." end={u.month} state={history.price} stateName={u.name} us={stateHistory.price} compareLabel={`${st.name} average`} format={(v) => `${v.toFixed(2)}¢`} axis={(v) => `${v}¢`} yTitle="Cents a kWh" columns="Cents a kWh" file={file} common={common} note={<>{source} Revenue over kilowatt-hours sold, including fixed charges.</>} downloadText={`Monthly residential revenue, sales and customers for ${u.name} in ${st.name}, as a CSV file.`} />
+    <HistoryCard id="bill-title" title="Average monthly bill" description="What an average home pays a month." end={u.month} state={history.bill} stateName={u.name} us={stateHistory.bill} compareLabel={`${st.name} average`} format={(v) => money(v, 0)} yTitle="Dollars a month" columns="Bill" file={file} common={common} note={source} downloadText={`Monthly residential revenue, sales and customers for ${u.name} in ${st.name}, as a CSV file.`} />
     <VersusTable left={u.name} right={st.name} rows={[
       { label: `Average price, 12 months to ${monthLabel(u.month)}`, left: cents(u.price12), right: cents(st.price12) },
       { label: `Price in ${monthLabel(u.month)}`, left: cents(history.price.at(-1)?.[1]), right: cents(stateHistory.price.at(-1)?.[1]) },
@@ -616,8 +617,6 @@ function Utility({ page }) {
       { label: 'Price change, past year', left: changeOrDash(u.price12Change), right: changeOrDash(st.price12Change) },
       { label: 'Price change since 2019', left: changeOrDash(u.priceSince2019), right: changeOrDash(st.priceSince2019) },
     ]} />
-    <HistoryCard id="price-title" title="Electricity price" description="Average residential price a kilowatt-hour, by month." end={u.month} state={history.price} stateName={u.name} us={stateHistory.price} compareLabel={`${st.name} average`} format={(v) => `${v.toFixed(2)}¢`} axis={(v) => `${v}¢`} yTitle="Cents a kWh" columns="Cents a kWh" file={file} common={common} note={<>{source} Revenue over kilowatt-hours sold, including fixed charges.</>} downloadText={`Monthly residential revenue, sales and customers for ${u.name} in ${st.name}, as a CSV file.`} />
-    <HistoryCard id="bill-title" title="Average monthly bill" description="What an average home pays a month." end={u.month} state={history.bill} stateName={u.name} us={stateHistory.bill} compareLabel={`${st.name} average`} format={(v) => money(v, 0)} yTitle="Dollars a month" columns="Bill" file={file} common={common} note={source} downloadText={`Monthly residential revenue, sales and customers for ${u.name} in ${st.name}, as a CSV file.`} />
   </>;
 }
 // ── Rate cases
@@ -636,7 +635,7 @@ function CaseTable({ cases, open, showState }) {
       ? { key: 'expected', header: 'Decision due', hideBelow: 'sm', render: (c) => c.expected ?? '–' }
       : { key: 'approved', header: 'Approved', align: 'right', render: (c) => (c.approved != null ? millions(c.approved) : '–') },
   ];
-  return <DataTable rows={cases} columns={columns} rowKey={(c) => `${c.state}-${c.caseId}-${c.service}`} empty="No cases." />;
+  return <DataTable plain rows={cases} columns={columns} rowKey={(c) => `${c.state}-${c.caseId}-${c.service}`} empty="No cases." />;
 }
 function RateCaseTables({ cases, showState, where = '' }) {
   const open = cases.filter((c) => c.status === 'pending');
@@ -657,11 +656,11 @@ function RateCases({ page }) {
   return <>
     <div className="title-block"><h1 className="dk-h1">Utility rate cases</h1><p className="lede">Utilities need a state regulator's approval to raise rates. Open cases and recent decisions, from each regulator's own pages.</p></div>
     <KeyFigures
+      heading="Cases tracked"
       items={[
         { label: 'Open cases', value: number(open.length), note: `In ${page.states.length} states` },
         biggest && { label: 'Largest open request', value: millions(biggest.requested), note: `${/\(([^)]+)\)$/.exec(biggest.utility)?.[1] ?? biggest.utility}, ${biggest.state}`, title: biggest.utility },
         { label: 'Decided', value: number(page.cases.length - open.length), note: 'In the past two years' },
-        { label: 'States', value: page.states.map((s) => s.code).join(', '), note: 'Checked weekly' },
       ]}
     />
     <div className="chart-filters case-filters">
@@ -703,7 +702,6 @@ function About() {
 // The state tile map on its own page, so a link to it (HN, Reddit, a newsletter) gets its own title and preview card.
 function ElectricityMap({ page }) {
   return <>
-    <Breadcrumbs items={[{ label: 'Electricity', href: `${BASE}/electricity` }, { label: 'Map' }]} />
     <div className="title-block"><h1 className="dk-h1">Home electricity prices by state since 2019</h1><p className="lede">Change in the average home price per kilowatt-hour, 12 months to {monthLabel(page.us.month)} against 2019. The US average rose {Math.round(page.us.priceSince2019)}%, against {Math.round(page.electricityCpi.change)}% inflation.</p></div>
     <section className="chart-panel-card map-page" aria-label="Map of electricity prices by state">
       <StateExplorer states={page.states} usTrend={page.us.trend} cpiTrend={page.electricityCpiTrend} href={stateUrl} />
@@ -1922,8 +1920,8 @@ function Country({ page }) {
   const changes = [['electricity', 'Home electricity'], ['gas', 'Home natural gas'], ['petrol', 'Petrol'], ['diesel', 'Diesel']].filter(([k]) => since2019[k]).map(([k, label]) => ({ label, ...since2019[k] }));
   const mixed = mix && mixRows(mix), year = w?.hours.thisYear;
   return <>
-    <p className="back-link"><a href={europeUrl()}>All countries</a></p>
-    <div className="title-block"><h1 className="dk-h1">Energy prices in {where}</h1><p className="lede">{countrySentence(c)}</p></div>
+    <div className="title-block"><h1 className="dk-h1">Energy prices in {where}</h1><p className="lede">Homes in {where} paid {eur(c.electricity.value)} a kWh for electricity in the {halfLabel(c.electricity.date).toLowerCase()}.</p></div>
+    <PageMenus><PageMenu label="Country" value={c.slug} options={[{ value: '', label: 'EU average' }, ...COUNTRIES]} onChange={(v) => openPage(europeUrl(v || undefined))} /></PageMenus>
     <KeyFigures heading="Prices, taxes included" items={priceFigures(c)} />
     <Section title={`${c.name} vs the EU`}>
       <DataTable plain rowKey={(r) => r.label} rows={[against('electricity', 'Home electricity, a kWh'), against('gas', 'Home natural gas, a kWh', 3), against('petrol', 'Petrol, a litre'), against('diesel', 'Diesel, a litre'), against('heatingOil', 'Heating oil, a litre')].filter(Boolean)} columns={[

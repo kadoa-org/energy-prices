@@ -34,6 +34,17 @@ export function fuelSentence({ fuel, location, lines }) {
     : `${SUBJECT[fuel.slug]} averaged ${money(s.value)} ${fuel.unit} ${inArea(location)}`;
   return `${price} in the ${weekText(fuel, s.date)}${change && (fuel.spot ? `. ${lines[0].grade.split(',')[0]} was ${change}` : `, ${change}`)}.`;
 }
+// The line under a fuel page's title. It stands on its own when quoted, so it names the place and the week; the figures
+// below give the changes.
+export function fuelLead({ fuel, location, lines }) {
+  const { value, date } = lines[0].summary;
+  const subject = fuel.spot ? `${lines[0].grade.split(',')[0]} crude oil` : SUBJECT[fuel.slug];
+  return `${subject} averaged ${money(value)} ${fuel.unit}${fuel.spot ? '' : ` ${inArea(location)}`} in the ${weekText(fuel, date)}.`;
+}
+export const againstUS = (value, us) => {
+  const gap = Math.round((value / us - 1) * 100);
+  return gap === 0 ? 'About the same here' : `${Math.abs(gap)}% ${gap > 0 ? 'higher' : 'lower'} here`;
+};
 // The overview's sentence: both road fuels, which EIA dates alike.
 export const homeSentence = (h) => `Regular gas averaged ${money(h.gasoline.value)} and diesel ${money(h.diesel.value)} a gallon in the US in the week of ${dateLabel(h.gasoline.date)}.`;
 export function fuelTitle({ fuel, location, lines }) {
@@ -69,7 +80,6 @@ export const utilityDescription = (u, st) => fit(155, `${utilitySentence(u)} ${s
 // European countries: homes' electricity from Eurostat, per half year, and pump prices from the EU's weekly survey.
 const inHalf = (iso) => `in the ${halfLabel(iso).toLowerCase()}`;
 export const theCountry = (name) => (name === 'Netherlands' ? 'the Netherlands' : name);
-export const countrySentence = ({ name, electricity: e, petrol: p }) => `Homes in ${theCountry(name)} paid ${eur(e.value)} a kWh for electricity ${inHalf(e.date)}, taxes included.${p ? ` Petrol averaged ${eur(p.value)} a litre in the week of ${dateLabel(p.date)}.` : ''}`;
 export const countryTitle = (c) => fit(60, c.gas && c.petrol && `Energy Prices in ${theCountry(c.name)}: Electricity, Gas, Petrol, Diesel`, c.gas && c.petrol && `Energy Prices in ${theCountry(c.name)}: Electricity, Gas, Petrol`, c.petrol && `Energy Prices in ${theCountry(c.name)}: Electricity, Petrol, Diesel`, `Energy Prices in ${theCountry(c.name)}`);
 export const countryDescription = (c, eu) => {
   const first = `Homes in ${theCountry(c.name)} paid ${eur(c.electricity.value)} a kWh for electricity ${inHalf(c.electricity.date)}, against ${eur(eu.electricity.value)} in the EU.`;

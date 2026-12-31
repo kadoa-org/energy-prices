@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import { priceText } from '../src/format.mjs';
-import { fit, fuelDescription, fuelSentence, fuelTitle, inArea, missingNote, utilitySentence, utilityTitle } from '../src/headline.mjs';
+import { againstUS, fit, fuelDescription, fuelLead, fuelSentence, fuelTitle, inArea, missingNote, utilitySentence, utilityTitle } from '../src/headline.mjs';
 import { blankMonths, cents, fixed, money, trailingMean, trailingPrice } from '../src/model.mjs';
 
 const fuel = (slug, seo, extra = {}) => ({ slug, seo, unit: 'a gallon', ...extra });
@@ -55,4 +55,11 @@ test('with three months blank there is no yearly figure', () => {
   const list = months.slice(3).map((m) => [m, 10]);
   expect(blankMonths([list], '2026-09-01')).toEqual([]);
   expect(trailingMean(list, '2026-09-01', blankMonths([list], '2026-09-01'))).toBeNull();
+});
+
+test('a fuel page leads with its price, place and week', () => {
+  expect(fuelLead(page(fuel('gasoline', 'Gas'), US, 3.393, '2026-12-14', 0.04))).toBe('Regular gas averaged $3.39 a gallon in the US in the week of 14 Dec 2026.');
+  expect(againstUS(6.29, 4.79)).toBe('31% higher here');
+  expect(againstUS(4.44, 4.79)).toBe('7% lower here');
+  expect(againstUS(4.8, 4.79)).toBe('About the same here');
 });

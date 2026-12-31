@@ -240,7 +240,6 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,su
 /* Energy site additions. */
 .subnav{margin:0 0 20px}.subnav ul{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:6px 20px;font-size:16px}
 .subnav a[aria-current=page]{font-weight:700;color:var(--dk-ink);text-decoration:none}
-.back-link{margin:0 0 12px;font-size:16px}.back-link a::before{content:"‹ "}
 .staples__name{font-weight:700}
 .chart-legend__swatch--compare{height:0;border-top:2px dashed #8a9195;background:none}
 .dk-inset{margin:0 0 24px}
@@ -249,18 +248,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,su
 .ranking--wide .ranking__row{grid-template-columns:180px minmax(0,1fr) 56px}
 @media (max-width:640px){.ranking--wide .ranking__row{grid-template-columns:128px minmax(0,1fr) 48px}}
 
-/* Fuel hierarchy. Breadcrumbs, a sub navigation for sibling fuels, topic cards, a details component for the location
-   filter, and grouped Compare areas tables. */
-.govuk-breadcrumbs{margin:0 0 12px;font-size:16px}
-.govuk-breadcrumbs__list{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap}
-.govuk-breadcrumbs__list-item{display:inline-flex;align-items:center}
-.govuk-breadcrumbs__list-item+.govuk-breadcrumbs__list-item::before{content:"";display:inline-block;width:7px;height:7px;margin:0 10px 0 8px;border:solid var(--dk-muted);border-width:1px 1px 0 0;transform:rotate(45deg)}
-.govuk-breadcrumbs__link{color:var(--dk-ink)}
-.sub-navigation{margin:0 0 24px;border-bottom:1px solid var(--gov-border,#b1b4b6)}
-.sub-navigation__list{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:0 24px}
-.sub-navigation__link{display:block;padding:10px 0 8px;font-size:19px;color:var(--dk-link);text-decoration:none;border-bottom:4px solid transparent}
-.sub-navigation__link:hover{text-decoration:underline;text-decoration-thickness:2px}
-.sub-navigation__link[aria-current=page]{color:var(--dk-ink);font-weight:700;border-bottom-color:var(--dk-link)}
+/* Fuel pages: topic cards, menus and grouped area tables. */
 .fuel-cards{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}
 @media (max-width:700px){.fuel-cards{grid-template-columns:1fr}}
 .fuel-card{border:1px solid var(--gov-border,#b1b4b6);padding:16px 18px 14px;display:flex;flex-direction:column;gap:4px;min-width:0}
@@ -269,20 +257,13 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,su
 .fuel-card__figure{margin:6px 0 4px;font-size:27px;font-variant-numeric:tabular-nums;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .fuel-card__note{font-size:16px;color:var(--dk-muted)}
 .fuel-card__more{margin:6px 0 0;font-size:16px}
-.govuk-details{margin:0 0 24px}
-.govuk-details__summary{display:inline-block;cursor:pointer;color:var(--dk-link);position:relative;padding-left:22px;list-style:none;font-size:19px}
-.govuk-details__summary::-webkit-details-marker{display:none}
-.govuk-details__summary::before{content:"";position:absolute;left:2px;top:6px;border-style:solid;border-width:7px 0 7px 12px;border-color:transparent transparent transparent currentColor}
-.govuk-details[open]>.govuk-details__summary::before{border-width:12px 7px 0 7px;border-color:currentColor transparent transparent transparent;top:8px}
-.govuk-details__summary-text{text-decoration:underline;text-underline-offset:3px}
-.govuk-details__summary:focus-visible{outline:3px solid transparent;background:var(--dk-focus);box-shadow:0 -2px var(--dk-focus),0 4px var(--dk-ink);text-decoration:none}
-.govuk-details__text{margin-top:10px;padding:12px 0 12px 16px;border-left:5px solid var(--gov-border,#b1b4b6)}
-.location-filter__row{display:flex;flex-wrap:wrap;align-items:flex-end;gap:12px 16px}
-.location-filter__row label{display:flex;flex-direction:column;gap:6px;font-size:16px;font-weight:600;min-width:220px}
-.location-filter__row select{height:40px;padding:0 10px;border:2px solid var(--dk-ink);background:#fff;font:inherit;font-size:16px;font-weight:400}
-.location-filter__row select:focus{outline:3px solid var(--dk-focus);outline-offset:0;box-shadow:inset 0 0 0 2px}
-.location-filter__row select:disabled{border-color:var(--gov-border,#b1b4b6);color:var(--dk-muted)}
-.location-filter__reset{font-size:16px;padding-bottom:10px}
+/* Menus that open another page: above the figures they decide. */
+.page-menus{display:flex;flex-wrap:wrap;gap:12px 16px;margin:0 0 30px}
+.page-menus label{display:flex;flex-direction:column;gap:6px;flex:0 1 240px;min-width:0;font-size:16px;font-weight:600}
+.page-menus select{width:100%;min-width:0;height:40px;padding:0 36px 0 10px;border:1px solid var(--dk-ink);border-radius:0;color:var(--dk-ink);background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='9'%3E%3Cpath d='M1 1l6 6 6-6' fill='none' stroke='%230b0c0c' stroke-width='1.5'/%3E%3C/svg%3E") no-repeat right 12px center;appearance:none;font:inherit;font-size:16px;font-weight:400;text-overflow:ellipsis}
+.page-menus select:focus{outline:3px solid var(--dk-focus);outline-offset:0;box-shadow:inset 0 0 0 2px}
+@media (max-width:640px){.page-menus label{flex:1 1 140px}}
+.title-block:has(+ .page-menus),.detail-hero:has(+ .page-menus){margin-bottom:30px}
 .compare-group+.compare-group{margin-top:20px}
 .compare-group__title{font-size:19px;margin:0 0 8px}
 .compare-group .dk-table{table-layout:fixed;width:100%}
@@ -576,3 +557,4 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,su
 @media (max-width:640px){.topic-section>h2{font-size:27px}}
 .topic-card__list{list-style:none;margin:16px 0 0;padding:0;font-size:16px}.topic-card__list li{display:flex;justify-content:space-between;padding:5px 0;border-top:1px solid #dfe2e4;font-variant-numeric:tabular-nums}
 .fuel-cards+.chart-panel-card{margin-top:40px}
+.detail-hero .lede{text-wrap:balance}

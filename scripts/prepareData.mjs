@@ -321,17 +321,14 @@ const fuelWork = (() => {
   const widestGap = rows.every((r) => gap(r) <= gap(latest) + 1e-9);
   return { rows, events, latest, widestGap };
 })();
-// Pump prices follow crude, so the gasoline and diesel pages carry crude's headline for a link.
-const crude = fuelCards.find((c) => c.slug === 'crude-oil');
 for (const { fuel, fuelMeta, locations, us, nav, compare, monthly, surveys } of fuelData) {
-  const related = ['gasoline', 'diesel'].includes(fuel.slug) && crude ? { slug: crude.slug, title: crude.title, grade: crude.grades[0], summary: crude.summary, unit: crude.unit } : null;
   for (const l of locations) {
     const key = l.slug ? `fuel/${fuel.slug}/${l.slug}` : `fuel/${fuel.slug}`;
     await page(key, `${BASE}/${key}`, {
       kind: 'fuel', fuel: fuelMeta, location: { slug: l.slug, name: l.name, type: l.type },
       lines: l.grades.map((g) => ({ grade: g.grade, id: g.id, summary: g.summary, points: points.get(g.id) })),
       cpi: fuel.measure === 'spot_price' ? null : cpiMonthly,
-      usSummary: us.grades[0].summary, locations: nav, compare, monthly: l.slug ? null : monthly, related,
+      usSummary: us.grades[0].summary, locations: nav, compare, monthly: l.slug ? null : monthly,
       oilHistory: fuel.slug === 'crude-oil' && !l.slug ? oilHistory : null,
       europe: !l.slug ? (EUROPE[fuel.slug] ?? null) : null,
       surveys: l.slug ? null : surveys.length ? surveys : null, survey: l.type === 'state' ? stateSurvey(surveys, l.geoCode) : null,
