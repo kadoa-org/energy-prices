@@ -13,6 +13,7 @@ import { CAR_LISTS, CAR_SALES_PERIOD, MILES_A_YEAR, carCosts } from '../src/cars
 import { ENERGY_BURDEN, GRID_COSTS, GRID_COSTS_STUDY, PJM_ZONE_COSTS } from '../src/gridCosts.mjs';
 import { CO2_2026_FUELS, CO2_2026_REGIONS, CO2_ROWS, CO2_STUDY } from '../src/co2Emissions.mjs';
 import { USEFUL_HISTORY, USEFUL_KEYS, USEFUL_SCENARIOS, USEFUL_STUDY } from '../src/usefulEnergy.mjs';
+import { COAL_SLUG, COAL_SUMMARY, COAL_TITLE, coalCsv, coalPage } from './coalUsePage.mjs';
 import { USE_SLUG, USE_SUMMARY, USE_TITLE, useCsv, usePage } from './electricityUsePage.mjs';
 import { GENERATION_KEYS, GENERATION_PERIODS, GENERATION_STATES, GENERATION_STUDY, GENERATION_US } from '../src/stateGeneration.mjs';
 import { NUCLEAR_COUNTRIES, NUCLEAR_STUDY, NUCLEAR_WORLD } from '../src/nuclearPower.mjs';
@@ -75,6 +76,7 @@ const INSIGHT_META = {
   'full-tank-share-of-pay': { published: '2026-12-22', format: 'chart', title: 'Cost of a full tank as a share of take-home pay' },
   'electricity-use-per-person-by-state': { published: '2026-12-29', format: 'chart' },
   'europe-power-prices-by-hour': { published: '2026-12-29', format: 'chart', title: 'Wholesale electricity prices in Europe by hour of the day' },
+  'china-share-of-world-coal-use': { published: '2027-01-02', format: 'chart' },
 };
 const insightPage = (slug, body) => {
   const meta = INSIGHT_META[slug];
@@ -1149,6 +1151,10 @@ if (europePower) {
   const lines = ['country,year,hours_below_zero', ...e.countries.flatMap((c) => Object.entries(c.below).map(([y, n]) => [c.name, y, n].join(',')))];
   await writeFile(join(out, `downloads/${slug}.csv`), lines.join('\n') + '\n');
 }
+// China's coal use against the rest of the world since 1965: a fixed yearly series in src/coalUse.mjs.
+INSIGHTS.unshift({ slug: COAL_SLUG, title: COAL_TITLE, summary: COAL_SUMMARY });
+await insightPage(COAL_SLUG, coalPage);
+await writeFile(join(out, `downloads/${COAL_SLUG}.csv`), coalCsv);
 // A published insight whose data is missing keeps its address and says so, rather than turning into a 404.
 for (const [slug, meta] of Object.entries(INSIGHT_META)) if (!INSIGHTS.some((i) => i.slug === slug)) {
   console.error(`Insight ${slug} has no data in this export; its page says so`);
@@ -1192,9 +1198,9 @@ await page('about', `${BASE}/about`, { kind: 'about', counts: { series: manifest
 // here at build time, so the prerendered page and the browser agree. The banner has its own text, about 50
 // characters with the number first, so it fits a phone in one or two lines; the page keeps the full title.
 const ANNOUNCE = {
-  slug: 'europe-power-prices-by-hour',
-  until: '2027-01-29',
-  text: europePower && 'Electricity prices across Europe, hour by hour',
+  slug: COAL_SLUG,
+  until: '2027-02-02',
+  text: COAL_TITLE,
 };
 const announced = INSIGHTS.find((i) => i.slug === ANNOUNCE.slug);
 if (announced && ANNOUNCE.text && new Date().toISOString().slice(0, 10) <= ANNOUNCE.until) common.announce = { key: `insights/${announced.slug}`, href: announced.href ?? `${BASE}/insights/${announced.slug}`, title: ANNOUNCE.text };

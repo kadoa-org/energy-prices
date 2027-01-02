@@ -19,6 +19,7 @@ import ValueBars from './ValueBars';
 import { TANK_GALLONS, TANK_LITERS } from './fullTank.mjs';
 import TankMap, { worldShare } from './TankMap';
 import { KINDS, PriceAgainstUse, PriceTable, UseBars, UseLines, UseTable, all as allUse, kwh } from './ElectricityUse.jsx';
+import { CoalLines, CoalTable, PersonLines, SharePie, ShareLines, ShareTable } from './CoalUse.jsx';
 import FuelDots from './FuelDots';
 import PowerMap, { BelowZero, HourLines, euros, hourLabel, meanOf } from './PowerMap';
 import { CountryMix, EuropeMap, EuropeRanking, MEASURES, MIX_SOURCES, MeasureSelect, STEPS, europeUrl, mixRows, show, useMeasure } from './Europe';
@@ -1841,7 +1842,75 @@ function EuropePowerInsight({ page }) {
   </>;
 }
 
-const INSIGHT_VIEWS = { 'europe-power-prices-by-hour': EuropePowerInsight, 'electricity-use-per-person-by-state': ElectricityUseInsight, 'full-tank-share-of-pay': FullTankInsight, 'largest-electricity-source-by-state': StateGenerationInsight, 'nuclear-power-by-country': NuclearInsight, 'energy-inflation-2026': EnergyInflationInsight, 'world-energy-by-source': WorldEnergyInsight, 'fossil-co2-2026': FossilCo2Insight, 'data-center-grid-costs': DataCenterGridInsight, 'car-fuel-costs': CarFuelInsight, 'pjm-power-prices': PjmPricesInsight, 'investor-owned-utilities': UtilityOwnershipInsight, 'gold-top-export': GoldExportsInsight, 'eu-oil-gas-imports': EuImportsInsight, 'fuel-minutes-of-work': FuelWorkInsight };
+// China's coal use against every other country since 1965, use per person, who burned the most since 1850, and what
+// China uses its coal for.
+function ChinaCoalInsight({ page }) {
+  const { study: p, world, countries, shares } = page.coal, last = p.last;
+  const get = (name) => countries.find((c) => c.name === name), china = get('China'), us = get('United States');
+  const share = china.twh.map((v, i) => (v / world.twh[i]) * 100), rest = world.twh.map((v, i) => v - china.twh[i]);
+  const passed = p.first + share.findIndex((v) => v > 50), restPeak = Math.max(...rest);
+  const passedUs = p.first + china.mwh.findIndex((v, i) => v > us.mwh[i]), usPeak = Math.max(...us.mwh);
+  const lead = (name) => shares.find((s) => s.name === name).share;
+  const ledFrom = p.shareFirst + lead('China').findIndex((v, i) => v > lead('United States')[i]);
+  const since2000 = 2000 - p.first, growth = (china.twh.at(-1) - china.twh[since2000]) / (world.twh.at(-1) - world.twh[since2000]);
+  const { total, power, met } = p.iea, use = (v) => (v / total) * 100;
+  const link = (href, text) => <a href={href} target="_blank" rel="noreferrer">{text}</a>;
+  const uses = [
+    { name: 'Power plants', value: power, colour: SERIES_COLOURS[1], ink: '#fff', lines: ['Power', 'plants'] },
+    { name: 'Steelmaking', value: met, colour: '#e8a27a', ink: '#0b0c0c', lines: ['Steelmaking'] },
+    { name: 'Other industry, chemicals and heating', value: total - power - met, colour: '#d3d5d6', ink: '#0b0c0c', lines: ['Other industry,', 'chemicals', 'and heating'] },
+  ];
+  return <>
+    <div className="title-block"><h1 className="dk-h1">{page.title}</h1><p className="lede">China burned {whole(share.at(-1))} of the world&apos;s coal in {last}, up from {whole(share[0])} in {p.first}. It has used more than all other countries combined since {passed}. Per person, it uses {(china.mwh.at(-1) / us.mwh.at(-1)).toFixed(1)} times as much as the US.</p></div>
+    <ChartCard
+      id="coal-world"
+      title="Coal use in China and all other countries"
+      description={`China accounts for ${whole(growth * 100)} of the world's growth since 2000. Use in all other countries together peaked in ${p.first + rest.indexOf(restPeak)} and is ${whole((1 - rest.at(-1) / restPeak) * 100)} lower now. For 2026 the IEA expects China to use 0.3% less coal and India 7% more.`}
+      tabs={[
+        { label: 'Chart', content: <CoalLines countries={countries} world={world} study={p} /> },
+        { label: 'Tabular data', short: 'Tabular', content: <CoalTable countries={countries} world={world} study={p} /> },
+        { label: 'Download', content: <><p className="download-intro">Coal use, share of the world and use per person for the world and its {countries.length} largest coal users, each year from {p.first} to {last}, as a CSV file.</p><Download file="china-share-of-world-coal-use.csv" common={page.common} /></> },
+      ]}
+    />
+    <ChartCard
+      id="coal-person"
+      title="Coal use per person"
+      description={`China passed the US in ${passedUs}. Use per person in the US has fallen by ${whole((1 - us.mwh.at(-1) / usPeak) * 100)} since its peak in ${p.first + us.mwh.indexOf(usPeak)}. Goods made for export explain part of China's use: trade accounted for ${whole(p.trade.net)} of its fossil CO2 in ${p.trade.year}, down from ${whole(p.trade.peak)} in ${p.trade.peakYear}.`}
+      tabs={[
+        { label: 'Chart', content: <PersonLines countries={countries} world={world} study={p} /> },
+        { label: 'Tabular data', short: 'Tabular', content: <CoalTable countries={countries} world={world} study={p} /> },
+      ]}
+    />
+    <ChartCard
+      id="coal-history"
+      title={`Share of the world's CO2 from coal since ${p.shareFirst}`}
+      description={`The UK burned most of the world's coal in ${p.shareFirst}. The US took the lead around 1890 and China in ${ledFrom}. CO2 stands in for coal use here, because the coal use data starts in ${p.first}.`}
+      tabs={[
+        { label: 'Chart', content: <ShareLines shares={shares} study={p} /> },
+        { label: 'Tabular data', short: 'Tabular', content: <ShareTable shares={shares} study={p} /> },
+      ]}
+    />
+    <ChartCard
+      id="coal-uses"
+      title={`What China uses its coal for, ${p.iea.year}`}
+      description={<>Share of coal use by weight. China has a lot of coal and {link('https://www.carbonbrief.org/explainer-why-gas-plays-a-minimal-role-in-chinas-climate-strategy/', 'little gas')}. Coal made {whole(p.electricity.coal)} of its electricity in {p.electricity.year}, down from {whole(p.electricity.coalPeak)} in {p.electricity.peakYear}. Gas made {whole(p.electricity.gas)}.</>}
+      tabs={[
+        { label: 'Chart', content: <SharePie parts={uses.map((u) => ({ ...u, value: use(u.value) }))} label={`What China used its coal for in ${p.iea.year}: ${uses.map((u) => `${u.name.toLowerCase()} ${whole(use(u.value))}`).join(', ')}.`} /> },
+        { label: 'Tabular data', short: 'Tabular', content: <DataTable rows={uses} rowKey={(u) => u.name} columns={[{ key: 'name', header: 'Use', render: (u) => u.name }, { key: 'mt', header: 'Million tonnes', align: 'right', render: (u) => number(u.value) }, { key: 'share', header: 'Share', align: 'right', render: (u) => whole(use(u.value)) }]} /> },
+      ]}
+    />
+    <AboutData>
+      <li>TWh and MWh measure the energy in the coal, not the electricity made from it.</li>
+      <li>China does not include Hong Kong or Taiwan.</li>
+      <li>Sources count coal differently. In {link(p.eia, 'US government figures')}, China passed half of the world&apos;s coal use in 2009, not {passed}.</li>
+      <li>The CO2 record for China starts in 1907. Countries are shown in today&apos;s borders. Counted as one country, the Soviet Union was ahead of the US in some years between 1958 and 1980.</li>
+      <li>The trade figure covers all fossil fuels and cement, as there is none for coal alone.</li>
+      <li>Sources: Energy Institute, Statistical Review of World Energy 2026, via {link(p.coal, 'Our World in Data')}, coal use; {link(p.population, 'United Nations')}, population, projected from 2024; {link(p.co2, 'Global Carbon Project')}, CO2; {link(p.embedded, 'Global Carbon Budget 2026')}, trade; {link(p.ieaReport, 'IEA, Coal 2026')}, uses of coal and the forecast; {link(p.ember, 'Ember')}, electricity.</li>
+    </AboutData>
+  </>;
+}
+
+const INSIGHT_VIEWS = { 'china-share-of-world-coal-use': ChinaCoalInsight, 'europe-power-prices-by-hour': EuropePowerInsight, 'electricity-use-per-person-by-state': ElectricityUseInsight, 'full-tank-share-of-pay': FullTankInsight, 'largest-electricity-source-by-state': StateGenerationInsight, 'nuclear-power-by-country': NuclearInsight, 'energy-inflation-2026': EnergyInflationInsight, 'world-energy-by-source': WorldEnergyInsight, 'fossil-co2-2026': FossilCo2Insight, 'data-center-grid-costs': DataCenterGridInsight, 'car-fuel-costs': CarFuelInsight, 'pjm-power-prices': PjmPricesInsight, 'investor-owned-utilities': UtilityOwnershipInsight, 'gold-top-export': GoldExportsInsight, 'eu-oil-gas-imports': EuImportsInsight, 'fuel-minutes-of-work': FuelWorkInsight };
 function Insight({ page }) {
   if (page.unavailable) return <><div className="title-block"><h1 className="dk-h1">{page.title}</h1><p className="lede">The data behind this chart is not available at the moment.</p></div><p><a href={`${BASE}/insights`}>All insights</a></p></>;
   const View = INSIGHT_VIEWS[page.slug];

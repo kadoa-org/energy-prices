@@ -558,3 +558,5 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,su
 .topic-card__list{list-style:none;margin:16px 0 0;padding:0;font-size:16px}.topic-card__list li{display:flex;justify-content:space-between;padding:5px 0;border-top:1px solid #dfe2e4;font-variant-numeric:tabular-nums}
 .fuel-cards+.chart-panel-card{margin-top:40px}
 .detail-hero .lede{text-wrap:balance}
+/* A pie with named slices (the coal page). */
+.sharepie{display:block;width:100%;max-width:480px;margin:10px auto;font-size:14px;fill:#0b0c0c}.sharepie path{stroke:#fff;stroke-width:2}.sharepie__value{font-size:17px;font-weight:700}

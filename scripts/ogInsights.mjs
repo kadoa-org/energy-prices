@@ -138,6 +138,15 @@ if (usage) {
     rows: states.filter((s) => ['ND', 'WY', 'LA', 'TX', 'US', 'FL', 'NY', 'CA'].includes(s.code)).sort((a, b) => sum(b) - sum(a)).map((s) => ({ label: s.code === 'US' ? 'US average' : s.name, value: sum(s), text: sum(s).toLocaleString('en-US'), colour: { ND: ORANGE, US: '#8a9195' }[s.code] ?? BLUE, strong: s.code === 'ND' })),
   });
 }
+const coal = load('china-share-of-world-coal-use');
+if (coal) {
+  const { countries, world, study: p } = coal.coal, total = world.twh.at(-1);
+  images.push({
+    out: join(data, 'og-china-share-of-world-coal-use.png'), title: coal.title, source: 'Energy Institute via Our World in Data',
+    key: `Share of the world's coal use in ${p.last}.`,
+    rows: countries.slice(0, 7).map((c) => ({ label: c.name, value: c.twh.at(-1), text: `${((c.twh.at(-1) / total) * 100).toFixed(c.name === 'China' ? 0 : 1)}%`, colour: c.name === 'China' ? ORANGE : BLUE, strong: c.name === 'China' })),
+  });
+}
 const tank = load('full-tank-share-of-pay');
 if (tank) {
   // The US, the EU average, the lowest and highest EU countries and the four largest, in the page's order.

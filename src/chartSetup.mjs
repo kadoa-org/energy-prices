@@ -48,7 +48,7 @@ export function monthTicks(from, to, max = 6) {
   // Over several years the ticks step by a round number of years (1, 2, 5, 10) and sit on multiples of it, so a
   // 36-year axis reads 1990, 1995, 2000 rather than 1986, 1992, 1998.
   if (stepMonths === 12) {
-    const years = span / (365.25 * DAY), step = [1, 2, 5, 10, 20].find((n) => Math.floor(years / n) <= max) ?? 20;
+    const years = span / (365.25 * DAY), step = [1, 2, 5, 10, 20, 50].find((n) => Math.floor(years / n) <= max) ?? 50;
     const ticks = [];
     for (let yr = Math.ceil(new Date(from).getUTCFullYear() / step) * step; Date.UTC(yr, 0, 1) <= to; yr += step) if (Date.UTC(yr, 0, 1) >= from) ticks.push(Date.UTC(yr, 0, 1));
     return ticks;

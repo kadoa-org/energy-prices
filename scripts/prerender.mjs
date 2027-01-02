@@ -155,6 +155,12 @@ function seo(page, path) {
     description = fit(155, `Map of wholesale electricity prices in ${e.countries.length} European countries, hour by hour. ${top.name} had ${top.below[e.thisYear]} hours below zero in ${e.thisYear}.`);
     crumbs.push({ name: 'Insights', url: `${SITE}/energy-prices/insights` }, { name: 'Electricity prices in Europe by hour', url: canonical });
     ld = [dataset('Hours with wholesale electricity prices below zero in European countries, by year', description, { spatialCoverage: 'Europe', license: 'https://creativecommons.org/licenses/by/4.0/', temporalCoverage: `${e.years[0]}-01-01/${e.through}`, isBasedOn: ['https://ember-energy.org/data/european-wholesale-electricity-price-data', 'https://www.smard.de/en'], distribution: [{ '@type': 'DataDownload', encodingFormat: 'text/csv', contentUrl: `${absolute(dataPath)}/downloads/${page.slug}.csv` }] })];
+  } else if (page.kind === 'insight' && page.slug === 'china-share-of-world-coal-use') {
+    const { study: p, world, countries } = page.coal, china = countries.find((c) => c.name === 'China').twh, share = (i) => Math.round((china.at(i) / world.twh.at(i)) * 100);
+    title = `China's Share of World Coal Use Since ${p.first}`;
+    description = fit(155, `China burned ${share(-1)}% of the world's coal in ${p.last}, up from ${share(0)}% in ${p.first}. Coal use by country and per person, and what China uses it for.`);
+    crumbs.push({ name: 'Insights', url: `${SITE}/energy-prices/insights` }, { name: "China's share of world coal use", url: canonical });
+    ld = [dataset(`Coal use by country, yearly since ${p.first}`, description, { spatialCoverage: 'World', license: 'https://creativecommons.org/licenses/by/4.0/', temporalCoverage: `${p.first}/${p.last}`, isBasedOn: [p.coal, p.population, p.co2, p.embedded, p.ieaReport], distribution: [{ '@type': 'DataDownload', encodingFormat: 'text/csv', contentUrl: `${absolute(dataPath)}/downloads/${page.slug}.csv` }] })];
   } else if (page.kind === 'insight' && page.slug === 'full-tank-share-of-pay') {
     const t = page.tank, at = (code) => `${t.rows.find((r) => r.code === code).gas.share.toFixed(1)}%`;
     title = 'Cost of a Full Tank of Gas as a Share of Pay, by Country';
